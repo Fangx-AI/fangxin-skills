@@ -14,7 +14,6 @@ npx -y skills add Fangx-AI/fangxin-skills -g --all
 npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g
 npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g
 npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
-npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 ```
 
 ## 1. Media & Content Growth
@@ -28,10 +27,8 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 - [**`geo-article-writer`**](skills/geo-article-writer/SKILL.md) — Write natural, human-sounding brand articles that Chinese AI search engines (Doubao, DeepSeek, etc.) actually cite.
 - **[GEO Learning Map](https://github.com/Fangx-AI/geo-learning-map-news)** — Track global AI search shifts in one place without digging through scattered English sources.
 
-## 3. AI Productivity & Solo-Founder Operations
+## 3. Solo-Founder Resources
 
-- [**`xiaodou-skill`**](skills/xiaodou-skill/SKILL.md) — Turn fitness, study, work, and finance goals into a daily AI personal butler across 30 ready-to-run playbooks.
-- **[fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi)** — Speak plain language and turn it into high-precision AI prompts (3,199 curated prompts built in).
 - **[better-life](https://github.com/Fangx-AI/better-life)** (★50+) — 650 practical, searchable tips to save money and avoid common life traps.
 
 ## 4. One-Person Company Journal (218 Entries)

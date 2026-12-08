@@ -4,7 +4,7 @@
 
 把 AI 变成一人公司真能赚钱的工作流：可一键安装的实战 Agent Skills + 218 期《一人公司纪实》真实公开记录（已跑到月盈利 1–2 万元，持续更新中）。
 
-**[一键安装](#一键安装) · [自媒体板块](#一自媒体增长与创作板块) · [GEO 板块](#二geo-与-ai-搜索获客板块) · [AI 提效与日常板块](#三ai-提效与一人公司日常板块) · [加入交流群](#一人公司交流群与商业授权) · [一人公司纪实](#最近更新)**
+**[一键安装](#一键安装) · [自媒体板块](#一自媒体增长与创作板块) · [GEO 板块](#二geo-与-ai-搜索获客板块) · [实用资源板块](#三一人公司实用资源板块) · [加入交流群](#一人公司交流群与商业授权) · [一人公司纪实](#最近更新)**
 
 ---
 
@@ -20,7 +20,6 @@ npx -y skills add Fangx-AI/fangxin-skills -g --all
 npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g
 npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g
 npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
-npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 ```
 
 ---
@@ -52,17 +51,15 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 
 ---
 
-## 三、AI 提效与一人公司日常板块
+## 三、一人公司实用资源板块
 
-聚焦个人 Agent 执行系统、提示词工程与一人公司长期可持续运转：
+聚焦一人公司生活决策与效率沉淀：
 
 | 名称 | 解决什么问题 | 安装 / 入口 |
 | --- | --- | --- |
-| [**`xiaodou-skill`**](skills/xiaodou-skill/SKILL.md) | 把减肥、学习、工作、攒钱做成能天天推进的 AI 个人管家（含皇帝模拟器） | `npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g` |
-| **[翻译翻译 fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi)** | 你说大白话，它帮你翻成 AI 听得懂的高质量提示词（内置 3199 条） | [Fangx-AI/fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi) |
 | **[高性价比人生指南 better-life](https://github.com/Fangx-AI/better-life)**（★50+） | 650 条普通人省钱、避坑、少走弯路的实战建议，随搜随查 | [Fangx-AI/better-life](https://github.com/Fangx-AI/better-life) |
 
-- **配套实战纪实**：[No.211 玩下小豆](docs/2026/day-211.md) · [No.175 VibeCoding 想赚到钱的本质](docs/2026/day-175.md) · [No.151 如何大幅度降低 Token 消耗量](docs/2026/day-151.md)
+- **配套实战纪实**：[No.182 把《高性价比人生指南》做成网站](docs/2026/day-182.md) · [No.175 VibeCoding 想赚到钱的本质](docs/2026/day-175.md) · [No.151 如何大幅度降低 Token 消耗量](docs/2026/day-151.md)
 
 ---
 
