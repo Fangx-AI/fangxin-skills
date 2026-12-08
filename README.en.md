@@ -18,19 +18,19 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 
 ## 1. Media & Content Growth
 
-- **`douyin-account-diagnosis`** (Bundled) — 4-layer Douyin traffic & business model diagnosis with median-first cross-slicing, transcript revealed-preference profiling, business-model routing, and 7–14 day validation plans. ([`skills/douyin-account-diagnosis/`](skills/douyin-account-diagnosis/SKILL.md))
-- **[CutDirector](https://github.com/Fangx-AI/cut-director)** (Companion, ★184) — Talking-head visual director & motion graphics skill for ChatCut (`npx -y skills add Fangx-AI/cut-director -g --all`)
+- **`douyin-account-diagnosis`** — 4-layer Douyin traffic & business model diagnosis with median-first cross-slicing, transcript revealed-preference profiling, business-model routing, and 7–14 day validation plans. ([`skills/douyin-account-diagnosis/`](skills/douyin-account-diagnosis/SKILL.md))
+- **[CutDirector](https://github.com/Fangx-AI/cut-director)** (★184) — Talking-head visual director & motion graphics skill for ChatCut (`npx -y skills add Fangx-AI/cut-director -g --all`)
 
 ## 2. GEO & AI Search Acquisition
 
-- **`geo-doctor`** (Bundled) — Inspect what non-JS crawlers actually read on an enterprise website, verify entity facts, generate preview-only fix packs, and retest on the same evidence. ([`skills/geo-doctor/`](skills/geo-doctor/SKILL.md))
-- **[GEO Learning Map](https://github.com/Fangx-AI/geo-learning-map-news)** (Companion) — Global AI search research, platform updates, and curated Chinese readings.
+- **`geo-doctor`** — Inspect what non-JS crawlers actually read on an enterprise website, verify entity facts, generate preview-only fix packs, and retest on the same evidence. ([`skills/geo-doctor/`](skills/geo-doctor/SKILL.md))
+- **[GEO Learning Map](https://github.com/Fangx-AI/geo-learning-map-news)** — Global AI search research, platform updates, and curated Chinese readings.
 
 ## 3. AI Productivity & Solo-Founder Operations
 
-- **`xiaodou-skill`** (Bundled) — Structured personal life & execution planning across 30 playbooks (health, learning, career, finance, habits). ([`skills/xiaodou-skill/`](skills/xiaodou-skill/SKILL.md))
-- **[fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi)** (Companion) — Natural-language to structured AI prompt converter with 3,199 curated prompts + local BM25.
-- **[better-life](https://github.com/Fangx-AI/better-life)** (Companion, ★50+) — 650 practical life & personal finance guides across 34 topics.
+- **`xiaodou-skill`** — Structured personal life & execution planning across 30 playbooks (health, learning, career, finance, habits). ([`skills/xiaodou-skill/`](skills/xiaodou-skill/SKILL.md))
+- **[fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi)** — Natural-language to structured AI prompt converter with 3,199 curated prompts + local BM25.
+- **[better-life](https://github.com/Fangx-AI/better-life)** (★50+) — 650 practical life & personal finance guides across 34 topics.
 
 ## 4. One-Person Company Journal (218 Entries)
 

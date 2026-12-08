@@ -28,10 +28,10 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 
 聚焦短视频诊断、口播剪辑与内容变现闭环，直接对接真实流量与商业转化：
 
-| 名称 | 类型 | 解决什么问题 | 安装 / 入口 |
-| --- | --- | --- | --- |
-| **`douyin-account-diagnosis`** | 内置 Skill | 抖音账号商业与流量 4 层诊断：中位数交叉切片、逐字稿逆向画像、变现模式分流（IP/带货/商单）、止损清单与 7–14 天最小验证包 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g` · [查看源码](skills/douyin-account-diagnosis/SKILL.md) |
-| **[CutDirector](https://github.com/Fangx-AI/cut-director)**（★184） | 生态独立仓 | 面向 ChatCut 的口播视觉导演与动效设计 Skill | `npx -y skills add Fangx-AI/cut-director -g --all` |
+| 名称 | 解决什么问题 | 安装 / 入口 |
+| --- | --- | --- |
+| **`douyin-account-diagnosis`** | 抖音账号商业与流量 4 层诊断：中位数交叉切片、逐字稿逆向画像、变现模式分流（IP/带货/商单）、止损清单与 7–14 天最小验证包 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g` · [查看源码](skills/douyin-account-diagnosis/SKILL.md) |
+| **[CutDirector](https://github.com/Fangx-AI/cut-director)**（★184） | 面向 ChatCut 的口播视觉导演与动效设计 Skill | `npx -y skills add Fangx-AI/cut-director -g --all` |
 
 - **配套实战纪实**：[No.218 抖音推出CLI](docs/2026/day-218.md) · [No.216 如何打造上瘾短视频](docs/2026/day-216.md) · [No.157 搭建自己的自媒体工作台](docs/2026/day-157.md)
 
@@ -41,10 +41,10 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 
 聚焦企业官网在 AI 搜索时代的可读性诊断、事实一致性核对与获客归因：
 
-| 名称 | 类型 | 解决什么问题 | 安装 / 入口 |
-| --- | --- | --- | --- |
-| **`geo-doctor`** | 内置 Skill | 检查不执行 JS 的爬虫实际能读到企业官网的哪些内容，核对法定主体事实缺失与口径矛盾，生成未发布修复预览并复测（不承诺任何平台推荐） | `npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g` · [查看源码](skills/geo-doctor/SKILL.md) · [独立主仓](https://github.com/Fangx-AI/geo-doctor) |
-| **[GEO 学习地图](https://github.com/Fangx-AI/geo-learning-map-news)** | 生态独立仓 | 全球 AI 搜索研究、平台动态与中文阅读地图 | [Fangx-AI/geo-learning-map-news](https://github.com/Fangx-AI/geo-learning-map-news) |
+| 名称 | 解决什么问题 | 安装 / 入口 |
+| --- | --- | --- |
+| **`geo-doctor`** | 检查不执行 JS 的爬虫实际能读到企业官网的哪些内容，核对法定主体事实缺失与口径矛盾，生成未发布修复预览并复测（不承诺任何平台推荐） | `npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g` · [查看源码](skills/geo-doctor/SKILL.md) · [独立主仓](https://github.com/Fangx-AI/geo-doctor) |
+| **[GEO 学习地图](https://github.com/Fangx-AI/geo-learning-map-news)** | 全球 AI 搜索研究、平台动态与中文阅读地图 | [Fangx-AI/geo-learning-map-news](https://github.com/Fangx-AI/geo-learning-map-news) |
 
 - **配套实战纪实**：[No.191 Geo-doctor](docs/2026/day-191.md) · [No.196 2026 GEO 白皮书](docs/2026/day-196.md) · [No.202 如何给个人博客做GEO](docs/2026/day-202.md) · [No.213 给客户做GEO的实战步骤](docs/2026/day-213.md) · [No.215 GEO如何归因](docs/2026/day-215.md)
 
@@ -54,11 +54,11 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 
 聚焦个人 Agent 执行系统、提示词工程与一人公司长期可持续运转：
 
-| 名称 | 类型 | 解决什么问题 | 安装 / 入口 |
-| --- | --- | --- | --- |
-| **`xiaodou-skill`** | 内置 Skill | 小豆个人 Agent 三省六部执行系统：30 个结构化生活与成长计划（健康、学习、工作、财务、习惯与皇帝模拟器玩法） | `npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g` · [查看源码](skills/xiaodou-skill/SKILL.md) · [独立主仓](https://github.com/Fangx-AI/awesome-xiaodou) |
-| **[翻译翻译 fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi)** | 生态独立仓 | 说人话自动转成 AI 听得懂的专业提示词（3199 条精品提示词 + 本地 BM25 检索） | [Fangx-AI/fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi) |
-| **[高性价比人生指南 better-life](https://github.com/Fangx-AI/better-life)**（★50+） | 生态独立仓 | 650 条省钱避坑与生活决策建议，34 个主题，支持全文检索 | [Fangx-AI/better-life](https://github.com/Fangx-AI/better-life) |
+| 名称 | 解决什么问题 | 安装 / 入口 |
+| --- | --- | --- |
+| **`xiaodou-skill`** | 小豆个人 Agent 三省六部执行系统：30 个结构化生活与成长计划（健康、学习、工作、财务、习惯与皇帝模拟器玩法） | `npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g` · [查看源码](skills/xiaodou-skill/SKILL.md) · [独立主仓](https://github.com/Fangx-AI/awesome-xiaodou) |
+| **[翻译翻译 fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi)** | 说人话自动转成 AI 听得懂的专业提示词（3199 条精品提示词 + 本地 BM25 检索） | [Fangx-AI/fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi) |
+| **[高性价比人生指南 better-life](https://github.com/Fangx-AI/better-life)**（★50+） | 650 条省钱避坑与生活决策建议，34 个主题，支持全文检索 | [Fangx-AI/better-life](https://github.com/Fangx-AI/better-life) |
 
 - **配套实战纪实**：[No.211 玩下小豆](docs/2026/day-211.md) · [No.175 VibeCoding 想赚到钱的本质](docs/2026/day-175.md) · [No.151 如何大幅度降低 Token 消耗量](docs/2026/day-151.md)
 
