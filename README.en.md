@@ -19,20 +19,20 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 
 ## 1. Media & Content Growth
 
-- [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) — Diagnose Douyin traffic drops, core topics, and monetization misfits from video metrics and transcripts.
-- **[CutDirector](https://github.com/Fangx-AI/cut-director)** (★184) — Talking-head visual director & motion graphics skill for ChatCut (`npx -y skills add Fangx-AI/cut-director -g --all`)
+- [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) — Find out why your Douyin traffic dropped, which topics waste effort, and how to actually monetize.
+- **[CutDirector](https://github.com/Fangx-AI/cut-director)** (★184) — Automatically direct visuals and motion graphics for talking-head videos in ChatCut, cutting editing time in half. (`npx -y skills add Fangx-AI/cut-director -g --all`)
 
 ## 2. GEO & AI Search Acquisition
 
-- [**`geo-doctor`**](skills/geo-doctor/SKILL.md) — Audit non-JS crawler readability and missing entity facts on enterprise websites with preview-only fix packs.
-- [**`geo-article-writer`**](skills/geo-article-writer/SKILL.md) — Write high-citation, human-sounding brand GEO articles tailored for Chinese AI search engines.
-- **[GEO Learning Map](https://github.com/Fangx-AI/geo-learning-map-news)** — Global AI search research, platform updates, and curated Chinese readings.
+- [**`geo-doctor`**](skills/geo-doctor/SKILL.md) — Check why AI search misses or misreads your company website and get concrete fixes before publishing.
+- [**`geo-article-writer`**](skills/geo-article-writer/SKILL.md) — Write natural, human-sounding brand articles that Chinese AI search engines (Doubao, DeepSeek, etc.) actually cite.
+- **[GEO Learning Map](https://github.com/Fangx-AI/geo-learning-map-news)** — Track global AI search shifts in one place without digging through scattered English sources.
 
 ## 3. AI Productivity & Solo-Founder Operations
 
-- [**`xiaodou-skill`**](skills/xiaodou-skill/SKILL.md) — Structured personal life & execution planning across 30 playbooks (health, learning, career, finance, habits).
-- **[fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi)** — Natural-language to structured AI prompt converter with 3,199 curated prompts + local BM25.
-- **[better-life](https://github.com/Fangx-AI/better-life)** (★50+) — 650 practical life & personal finance guides across 34 topics.
+- [**`xiaodou-skill`**](skills/xiaodou-skill/SKILL.md) — Turn fitness, study, work, and finance goals into a daily AI personal butler across 30 ready-to-run playbooks.
+- **[fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi)** — Speak plain language and turn it into high-precision AI prompts (3,199 curated prompts built in).
+- **[better-life](https://github.com/Fangx-AI/better-life)** (★50+) — 650 practical, searchable tips to save money and avoid common life traps.
 
 ## 4. One-Person Company Journal (218 Entries)
 
