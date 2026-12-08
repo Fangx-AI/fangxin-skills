@@ -31,7 +31,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 
 | 名称 | 解决什么问题 | 安装 / 入口 |
 | --- | --- | --- |
-| **`douyin-account-diagnosis`** | 用作品数据与逐字稿定位抖音真底盘、失血点与变现收敛路径 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g` · [查看源码](skills/douyin-account-diagnosis/SKILL.md) |
+| [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) | 用作品数据与逐字稿定位抖音真底盘、失血点与变现收敛路径 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g` |
 | **[CutDirector](https://github.com/Fangx-AI/cut-director)**（★184） | 面向 ChatCut 的口播视觉导演与动效设计 Skill | `npx -y skills add Fangx-AI/cut-director -g --all` |
 
 - **配套实战纪实**：[No.218 抖音推出CLI](docs/2026/day-218.md) · [No.216 如何打造上瘾短视频](docs/2026/day-216.md) · [No.157 搭建自己的自媒体工作台](docs/2026/day-157.md)
@@ -44,8 +44,8 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 
 | 名称 | 解决什么问题 | 安装 / 入口 |
 | --- | --- | --- |
-| **`geo-doctor`** | 诊断企业官网无 JS 爬虫可读性与主体事实缺失，输出修复预览 | `npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g` · [查看源码](skills/geo-doctor/SKILL.md) · [独立主仓](https://github.com/Fangx-AI/geo-doctor) |
-| **`geo-article-writer`** | 撰写面向国内 AI 搜索高引用率、无模板味的品牌 GEO 文章 | `npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g` · [查看源码](skills/geo-article-writer/SKILL.md) · [独立主仓](https://github.com/Fangx-AI/geo-article-writer) |
+| [**`geo-doctor`**](skills/geo-doctor/SKILL.md) | 诊断企业官网无 JS 爬虫可读性与主体事实缺失，输出修复预览 | `npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g` |
+| [**`geo-article-writer`**](skills/geo-article-writer/SKILL.md) | 撰写面向国内 AI 搜索高引用率、无模板味的品牌 GEO 文章 | `npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g` |
 | **[GEO 学习地图](https://github.com/Fangx-AI/geo-learning-map-news)** | 追踪全球 AI 搜索研究、平台动态与中文阅读地图 | [Fangx-AI/geo-learning-map-news](https://github.com/Fangx-AI/geo-learning-map-news) |
 
 - **配套实战纪实**：[No.191 Geo-doctor](docs/2026/day-191.md) · [No.196 2026 GEO 白皮书](docs/2026/day-196.md) · [No.202 如何给个人博客做GEO](docs/2026/day-202.md) · [No.213 给客户做GEO的实战步骤](docs/2026/day-213.md) · [No.215 GEO如何归因](docs/2026/day-215.md)
@@ -58,7 +58,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 
 | 名称 | 解决什么问题 | 安装 / 入口 |
 | --- | --- | --- |
-| **`xiaodou-skill`** | 用三省六部与 30 个结构化计划管理健康、学习、工作与财务 | `npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g` · [查看源码](skills/xiaodou-skill/SKILL.md) · [独立主仓](https://github.com/Fangx-AI/awesome-xiaodou) |
+| [**`xiaodou-skill`**](skills/xiaodou-skill/SKILL.md) | 用三省六部与 30 个结构化计划管理健康、学习、工作与财务 | `npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g` |
 | **[翻译翻译 fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi)** | 把大白话自动转成专业 AI 提示词（3199 条精选 + 本地检索） | [Fangx-AI/fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi) |
 | **[高性价比人生指南 better-life](https://github.com/Fangx-AI/better-life)**（★50+） | 650 条省钱避坑与生活决策建议，支持 34 个主题全文检索 | [Fangx-AI/better-life](https://github.com/Fangx-AI/better-life) |
 

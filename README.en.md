@@ -19,18 +19,18 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 
 ## 1. Media & Content Growth
 
-- **`douyin-account-diagnosis`** — Diagnose Douyin traffic drops, core topics, and monetization misfits from video metrics and transcripts. ([`skills/douyin-account-diagnosis/`](skills/douyin-account-diagnosis/SKILL.md))
+- [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) — Diagnose Douyin traffic drops, core topics, and monetization misfits from video metrics and transcripts.
 - **[CutDirector](https://github.com/Fangx-AI/cut-director)** (★184) — Talking-head visual director & motion graphics skill for ChatCut (`npx -y skills add Fangx-AI/cut-director -g --all`)
 
 ## 2. GEO & AI Search Acquisition
 
-- **`geo-doctor`** — Audit non-JS crawler readability and missing entity facts on enterprise websites with preview-only fix packs. ([`skills/geo-doctor/`](skills/geo-doctor/SKILL.md))
-- **`geo-article-writer`** — Write high-citation, human-sounding brand GEO articles tailored for Chinese AI search engines. ([`skills/geo-article-writer/`](skills/geo-article-writer/SKILL.md))
+- [**`geo-doctor`**](skills/geo-doctor/SKILL.md) — Audit non-JS crawler readability and missing entity facts on enterprise websites with preview-only fix packs.
+- [**`geo-article-writer`**](skills/geo-article-writer/SKILL.md) — Write high-citation, human-sounding brand GEO articles tailored for Chinese AI search engines.
 - **[GEO Learning Map](https://github.com/Fangx-AI/geo-learning-map-news)** — Global AI search research, platform updates, and curated Chinese readings.
 
 ## 3. AI Productivity & Solo-Founder Operations
 
-- **`xiaodou-skill`** — Structured personal life & execution planning across 30 playbooks (health, learning, career, finance, habits). ([`skills/xiaodou-skill/`](skills/xiaodou-skill/SKILL.md))
+- [**`xiaodou-skill`**](skills/xiaodou-skill/SKILL.md) — Structured personal life & execution planning across 30 playbooks (health, learning, career, finance, habits).
 - **[fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi)** — Natural-language to structured AI prompt converter with 3,199 curated prompts + local BM25.
 - **[better-life](https://github.com/Fangx-AI/better-life)** (★50+) — 650 practical life & personal finance guides across 34 topics.
 
