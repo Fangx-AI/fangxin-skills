@@ -18,18 +18,18 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 
 ## 1. Media & Content Growth
 
-- [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) — Find out why your Douyin traffic dropped, which topics waste effort, and how to actually monetize.
-- **[CutDirector](https://github.com/Fangx-AI/cut-director)** (★184) — Automatically direct visuals and motion graphics for talking-head videos in ChatCut, cutting editing time in half. (`npx -y skills add Fangx-AI/cut-director -g --all`)
+- [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) — One-click Douyin account diagnosis.
+- **[CutDirector](https://github.com/Fangx-AI/cut-director)** (★184) — One-click motion graphics for talking-head videos. (`npx -y skills add Fangx-AI/cut-director -g --all`)
 
 ## 2. GEO & AI Search Acquisition
 
-- [**`geo-doctor`**](skills/geo-doctor/SKILL.md) — Check why AI search misses or misreads your company website and get concrete fixes before publishing.
-- [**`geo-article-writer`**](skills/geo-article-writer/SKILL.md) — Write natural, human-sounding brand articles that Chinese AI search engines (Doubao, DeepSeek, etc.) actually cite.
-- **[GEO Learning Map](https://github.com/Fangx-AI/geo-learning-map-news)** — Track global AI search shifts in one place without digging through scattered English sources.
+- [**`geo-doctor`**](skills/geo-doctor/SKILL.md) — One-click enterprise website GEO audit.
+- [**`geo-article-writer`**](skills/geo-article-writer/SKILL.md) — One-click high-citation GEO article writer.
+- **[GEO Learning Map](https://github.com/Fangx-AI/geo-learning-map-news)** — Global AI search & GEO tracker.
 
 ## 3. Solo-Founder Resources
 
-- **[better-life](https://github.com/Fangx-AI/better-life)** (★50+) — 650 practical, searchable tips to save money and avoid common life traps.
+- **[better-life](https://github.com/Fangx-AI/better-life)** (★50+) — 650 practical life & money-saving guides.
 
 ## 4. One-Person Company Journal (218 Entries)
 
