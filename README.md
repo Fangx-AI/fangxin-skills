@@ -2,41 +2,9 @@
 
 中文 | [English](./README.en.md)
 
-面向一人公司与 AI 创作者的实战 Agent Skills 套件 + 218 期《一人公司纪实》公开记录。
+把 AI 变成一人公司真能赚钱的工作流：可一键安装的实战 Agent Skills + 218 期《一人公司纪实》真实公开记录（已跑到月盈利 1–2 万元，持续更新中）。
 
-这里不讲空泛方法论，只沉淀我在一人公司实操中真正跑通的工具流、商业诊断方法与公开复盘（目前已跑到月盈利 1–2 万元，持续更新中）。
-
-**[一键安装](#一键安装) · [包含的技能](#包含的技能) · [加入一人公司交流群](#一人公司交流群与商业授权) · [一人公司纪实（218 期）](#最近更新)**
-
----
-
-## 关于作者
-
-作者：**方鑫（FangXin）**，一人公司实践者、AI 工具与 Agent Skills 开发者、内容创业者。
-
-- 个人网站：[fxin.cc](https://fxin.cc)
-- 自研产品：[Image2.fun](https://image2.fun)
-- 公众号 / 抖音：**方鑫三个金**
-- 邮箱：[953995271@qq.com](mailto:953995271@qq.com)
-- 微信：**`Morigest`**（添加时请备注 `GitHub`）
-
----
-
-## 一人公司交流群与商业授权
-
-欢迎扫码加入 **一人公司交流群**，一起交流 AI 工具开发、自媒体增长、Agent Skills 实战与一人公司变现：
-
-<p>
-  <img src="assets/wechat-group-qr.png" alt="一人公司交流群微信二维码" width="240" />
-</p>
-
-> 如群二维码已过 7 天有效期，请直接添加微信 **`Morigest`**（备注 `GitHub`）拉你进群。
-
-### 个人使用与商业授权
-
-- **个人学习与非商业个人工作流**：本仓库内置 Skills 免费使用。
-- **商业用途**：凡涉及客户交付、付费产品或服务、企业内部部署、课程打包或市场二次分发，请先联系作者（微信 `Morigest`，备注 `商业授权`，或邮件至 [953995271@qq.com](mailto:953995271@qq.com)）获取明确书面授权。
-- 加入作者的**一人公司社群**即可解锁全套自研 Skills 的商用授权；子目录中单独附带开源许可证（如 `skills/geo-doctor/LICENSE` 的 MIT 许可）的模块与第三方组件仍遵循其原有许可协议。
+**[一键安装](#一键安装) · [自媒体板块](#一自媒体增长与创作板块) · [GEO 板块](#二geo-与-ai-搜索获客板块) · [AI 提效与日常板块](#三ai-提效与一人公司日常板块) · [加入交流群](#一人公司交流群与商业授权) · [一人公司纪实](#最近更新)**
 
 ---
 
@@ -48,7 +16,7 @@
 # 安装本仓库全部内置 Skills
 npx -y skills add Fangx-AI/fangxin-skills -g --all
 
-# 按需安装单个 Skill
+# 按板块 / 按需安装单个 Skill
 npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g
 npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g
 npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
@@ -56,42 +24,72 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 
 ---
 
-## 这个仓库能做什么
+## 一、自媒体增长与创作板块
 
-1. **抖音账号商业与流量诊断（`douyin-account-diagnosis`）**：基于历史作品数据与逐字稿，用中位数交叉切片、逐字稿逆向画像与变现模式分流，定位账号真底盘、失血点与商业错配，输出止损清单与 7–14 天最小验证启动包。
-2. **企业官网 GEO 诊断与修复预览（`geo-doctor`）**：检查不执行 JavaScript 的爬虫实际能读到企业官网的哪些内容，核对主体事实缺失与口径矛盾，生成未发布修复预览包并复测。
-3. **小豆个人 Agent 三省六部生活计划（`xiaodou-skill`）**：内置 30 个结构化生活与成长计划（健康运动、学习成长、职业工作、财务生活、习惯关系与皇帝模拟器玩法），支持制定、推进与复盘。
-4. **218 期《一人公司纪实》完整公开记录**：从 Day 1 到 No.218 完整记录产品开发、自媒体增长、GEO 实战、收入踩坑与一人公司复盘，可直接作为个人知识库阅读或检索。
+聚焦短视频诊断、口播剪辑与内容变现闭环，直接对接真实流量与商业转化：
+
+| 名称 | 类型 | 解决什么问题 | 安装 / 入口 |
+| --- | --- | --- | --- |
+| **`douyin-account-diagnosis`** | 内置 Skill | 抖音账号商业与流量 4 层诊断：中位数交叉切片、逐字稿逆向画像、变现模式分流（IP/带货/商单）、止损清单与 7–14 天最小验证包 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g` · [查看源码](skills/douyin-account-diagnosis/SKILL.md) |
+| **[CutDirector](https://github.com/Fangx-AI/cut-director)**（★184） | 生态独立仓 | 面向 ChatCut 的口播视觉导演与动效设计 Skill | `npx -y skills add Fangx-AI/cut-director -g --all` |
+
+- **配套实战纪实**：[No.218 抖音推出CLI](docs/2026/day-218.md) · [No.216 如何打造上瘾短视频](docs/2026/day-216.md) · [No.157 搭建自己的自媒体工作台](docs/2026/day-157.md)
+
+---
+
+## 二、GEO 与 AI 搜索获客板块
+
+聚焦企业官网在 AI 搜索时代的可读性诊断、事实一致性核对与获客归因：
+
+| 名称 | 类型 | 解决什么问题 | 安装 / 入口 |
+| --- | --- | --- | --- |
+| **`geo-doctor`** | 内置 Skill | 检查不执行 JS 的爬虫实际能读到企业官网的哪些内容，核对法定主体事实缺失与口径矛盾，生成未发布修复预览并复测（不承诺任何平台推荐） | `npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g` · [查看源码](skills/geo-doctor/SKILL.md) · [独立主仓](https://github.com/Fangx-AI/geo-doctor) |
+| **[GEO 学习地图](https://github.com/Fangx-AI/geo-learning-map-news)** | 生态独立仓 | 全球 AI 搜索研究、平台动态与中文阅读地图 | [Fangx-AI/geo-learning-map-news](https://github.com/Fangx-AI/geo-learning-map-news) |
+
+- **配套实战纪实**：[No.191 Geo-doctor](docs/2026/day-191.md) · [No.196 2026 GEO 白皮书](docs/2026/day-196.md) · [No.202 如何给个人博客做GEO](docs/2026/day-202.md) · [No.213 给客户做GEO的实战步骤](docs/2026/day-213.md) · [No.215 GEO如何归因](docs/2026/day-215.md)
 
 ---
 
-## 包含的技能
+## 三、AI 提效与一人公司日常板块
 
-### 1. `douyin-account-diagnosis`（抖音账号商业与流量诊断）
-- **适用场景**：已有 20 条以上作品数据（支持 `douyin-open-cli` 导出目录或 CSV/JSON + 逐字稿）的抖音账号复盘、流量下滑排查与变现路径收敛。
-- **核心机制**：零外部依赖 Node.js 切片脚本（自动清洗逐字稿噪音、隔离 `n < 3` 孤例）+ 3 大变现模式分流模块（知识付费/IP 线索、内容带货、商单/星图）。
-- **相关纪实**：[No.218 抖音推出CLI](docs/2026/day-218.md) · [No.216 如何打造上瘾短视频](docs/2026/day-216.md)
-- **目录**：[`skills/douyin-account-diagnosis/`](skills/douyin-account-diagnosis/SKILL.md)
+聚焦个人 Agent 执行系统、提示词工程与一人公司长期可持续运转：
 
-### 2. `geo-doctor`（企业官网 GEO 诊断）
-- **适用场景**：帮企业检查自有官网在无 JS 爬虫视角下的可读性、法定主体事实完整性与一致性，输出可验证的修复预览方案（不承诺任何 AI 平台推荐排名）。
-- **相关纪实**：[No.191 Geo-doctor](docs/2026/day-191.md) · [No.202 如何给个人博客做GEO](docs/2026/day-202.md) · [No.213 给客户做GEO的实战步骤](docs/2026/day-213.md)
-- **目录**：[`skills/geo-doctor/`](skills/geo-doctor/SKILL.md)（独立主仓：[Fangx-AI/geo-doctor](https://github.com/Fangx-AI/geo-doctor)）
+| 名称 | 类型 | 解决什么问题 | 安装 / 入口 |
+| --- | --- | --- | --- |
+| **`xiaodou-skill`** | 内置 Skill | 小豆个人 Agent 三省六部执行系统：30 个结构化生活与成长计划（健康、学习、工作、财务、习惯与皇帝模拟器玩法） | `npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g` · [查看源码](skills/xiaodou-skill/SKILL.md) · [独立主仓](https://github.com/Fangx-AI/awesome-xiaodou) |
+| **[翻译翻译 fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi)** | 生态独立仓 | 说人话自动转成 AI 听得懂的专业提示词（3199 条精品提示词 + 本地 BM25 检索） | [Fangx-AI/fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi) |
+| **[高性价比人生指南 better-life](https://github.com/Fangx-AI/better-life)**（★50+） | 生态独立仓 | 650 条省钱避坑与生活决策建议，34 个主题，支持全文检索 | [Fangx-AI/better-life](https://github.com/Fangx-AI/better-life) |
 
-### 3. `xiaodou-skill`（小豆三省六部生活计划与皇帝模拟器）
-- **适用场景**：结合 30 个结构化生活与执行计划，推进健康、学习、工作、财务与日常习惯复盘。
-- **相关纪实**：[No.211 玩下小豆](docs/2026/day-211.md)
-- **目录**：[`skills/xiaodou-skill/`](skills/xiaodou-skill/SKILL.md)（独立主仓：[Fangx-AI/awesome-xiaodou](https://github.com/Fangx-AI/awesome-xiaodou)）
-
-### 独立生态工具仓（体积较大或含完整运行环境，按需单独安装）
-
-| 项目 | 一句话说明 | 一键安装 / 访问 |
-| --- | --- | --- |
-| **[CutDirector](https://github.com/Fangx-AI/cut-director)**（★184） | 面向 ChatCut 的口播视觉导演与动效设计 Skill | `npx -y skills add Fangx-AI/cut-director -g --all` |
-| **[翻译翻译 fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi)** | 说人话自动转专业 AI 提示词（3199 条精品提示词 + 本地 BM25） | 见 [Fangx-AI/fanyi-fanyi](https://github.com/Fangx-AI/fanyi-fanyi) |
-| **[高性价比人生指南 better-life](https://github.com/Fangx-AI/better-life)**（★50+） | 650 条实用建议，34 个主题，支持全文检索 | 见 [Fangx-AI/better-life](https://github.com/Fangx-AI/better-life) |
+- **配套实战纪实**：[No.211 玩下小豆](docs/2026/day-211.md) · [No.175 VibeCoding 想赚到钱的本质](docs/2026/day-175.md) · [No.151 如何大幅度降低 Token 消耗量](docs/2026/day-151.md)
 
 ---
+
+## 一人公司交流群与商业授权
+
+欢迎扫码加入 **一人公司交流群**，一起交流 AI 工具开发、自媒体增长、GEO 实战与一人公司变现：
+
+<p>
+  <img src="assets/wechat-group-qr.png" alt="一人公司交流群微信二维码" width="240" />
+</p>
+
+> 如群二维码已过 7 天有效期，请直接添加微信 **`Morigest`**（备注 `GitHub`）拉你进群。
+
+### 关于作者
+
+作者：**方鑫（FangXin）**，一人公司实践者、AI 工具与 Agent Skills 开发者、内容创业者。
+
+- 个人网站：[fxin.cc](https://fxin.cc) · 自研产品：[Image2.fun](https://image2.fun)
+- 公众号 / 抖音：**方鑫三个金** · 微信：**`Morigest`** · 邮箱：[953995271@qq.com](mailto:953995271@qq.com)
+
+### 个人使用与商业授权
+
+- **个人学习与非商业个人工作流**：本仓库内置 Skills 免费使用。
+- **商业用途**：凡涉及客户交付、付费产品或服务、企业内部部署、课程打包或市场二次分发，请先联系作者（微信 `Morigest`，备注 `商业授权`，或邮件至 [953995271@qq.com](mailto:953995271@qq.com)）获取明确书面授权。
+- 加入作者的**一人公司社群**即可解锁全套自研 Skills 的商用授权；子目录中单独附带开源许可证（如 `skills/geo-doctor/LICENSE` 的 MIT 许可）的模块与第三方组件仍遵循其原有许可协议。
+
+---
+
+## 四、一人公司纪实板块（218 期完整公开记录）
 
 ## 最近更新
 
