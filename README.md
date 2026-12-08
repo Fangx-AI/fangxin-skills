@@ -2,7 +2,7 @@
 
 中文 | [English](./README.en.md)
 
-把 AI 变成一人公司真能赚钱的工作流：可一键安装的实战 Agent Skills + 218 期《一人公司纪实》真实公开记录（已跑到月盈利 1–2 万元，持续更新中）。
+把 AI 变成一人公司真能赚钱的工作流：可一键安装的实战 Agent Skills + 224 期《一人公司纪实》真实公开记录（已跑到月盈利 1–2 万元，持续更新中）。
 
 **[一键安装](#一键安装) · [自媒体板块](#一自媒体增长与创作板块) · [GEO 板块](#二geo-与-ai-搜索获客板块) · [实用资源板块](#三一人公司实用资源板块) · [加入交流群](#一人公司交流群与商业授权) · [一人公司纪实](#最近更新)**
 
@@ -33,7 +33,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 | [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) | 一键诊断你的抖音账号 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g` |
 | **[CutDirector](https://github.com/Fangx-AI/cut-director)**（★184） | 一键给口播视频做动效 | `npx -y skills add Fangx-AI/cut-director -g --all` |
 
-- **配套实战纪实**：[No.218 抖音推出CLI](docs/2026/day-218.md) · [No.216 如何打造上瘾短视频](docs/2026/day-216.md) · [No.157 搭建自己的自媒体工作台](docs/2026/day-157.md)
+- **配套实战纪实**：[No.219 抖音推出CLI](docs/2026/day-218.md) · [No.216 如何打造上瘾短视频](docs/2026/day-216.md) · [No.157 搭建自己的自媒体工作台](docs/2026/day-157.md)
 
 ---
 
@@ -88,22 +88,27 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 
 ---
 
-## 四、一人公司纪实板块（218 期完整公开记录）
+## 四、一人公司纪实板块（224 期完整公开记录）
 
 ## 最近更新
 
-- [No.218 抖音推出CLI](docs/2026/day-218.md) · 2026-12-04
-- [No.217 每天写作有什么好处](docs/2026/day-217.md) · 2026-12-02
-- [No.216 如何打造上瘾短视频](docs/2026/day-216.md) · 2026-12-01
-- [No.215 GEO如何归因](docs/2026/day-215.md) · 2026-11-30
-- [No.214 给网站接入Google登录](docs/2026/day-214.md) · 2026-11-29
+- [No.224 我的每月AI订阅花销](docs/2026/day-224.md) · 2026-12-07
+- [No.223 如何写出容易被豆包、DeepSeek 引用的文章（附提示词）](docs/2026/day-223.md) · 2026-12-07
+- [No.222 新站上线没外链怎么被收录？Google + Bing 提交实操教程](docs/2026/day-222.md) · 2026-12-06
+- [No.221 抖音 CLI 连夜砍功能，唯独留了这座流量金矿](docs/2026/day-221.md) · 2026-12-06
+- [No.220 如何使用谷歌最新模型](docs/2026/day-220.md) · 2026-12-05
 
 ## 全部文章
 
 <details>
 <summary>第 201—250 期</summary>
 
-- [No.218 抖音推出CLI](docs/2026/day-218.md)
+- [No.224 我的每月AI订阅花销](docs/2026/day-224.md)
+- [No.223 如何写出容易被豆包、DeepSeek 引用的文章（附提示词）](docs/2026/day-223.md)
+- [No.222 新站上线没外链怎么被收录？Google + Bing 提交实操教程](docs/2026/day-222.md)
+- [No.221 抖音 CLI 连夜砍功能，唯独留了这座流量金矿](docs/2026/day-221.md)
+- [No.220 如何使用谷歌最新模型](docs/2026/day-220.md)
+- [No.219 抖音推出CLI](docs/2026/day-218.md)
 - [No.217 每天写作有什么好处](docs/2026/day-217.md)
 - [No.216 如何打造上瘾短视频](docs/2026/day-216.md)
 - [No.215 GEO如何归因](docs/2026/day-215.md)

@@ -183,7 +183,7 @@ export function buildArticleMarkdown(entry, entries = [entry]) {
     .join('\n')
 }
 
-export function buildReadme(entries) {
+export function buildReadme(entries, existing = null) {
   const ordered = sortJournalEntries(entries)
   const link = (entry) => `[${readmeTitle(entry)}](docs/2026/${entry.slug}.md)`
   const latest = ordered.slice(0, 5).map((entry) => `- ${link(entry)}${entry.publishedAt ? ` · ${entry.publishedAt}` : ''}`).join('\n')
@@ -199,6 +199,13 @@ export function buildReadme(entries) {
     '<details>', `<summary>${label}</summary>`, '',
     ...items.map((entry) => `- ${link(entry)}`), '', '</details>',
   ].join('\n')).join('\n\n')
+
+  if (existing?.startsWith('# fangxin-skills')) {
+    const start = existing.indexOf('## 最近更新')
+    const end = existing.indexOf('\n---', existing.indexOf('## 全部文章', start))
+    if (start < 0 || end < 0) throw new Error('Cannot locate journal section; refusing to overwrite README')
+    return existing.slice(0, start) + `## 最近更新\n\n${latest}\n\n## 全部文章\n\n${archive}\n` + existing.slice(end)
+  }
 
   return `# 一人公司纪实
 
@@ -284,7 +291,7 @@ async function generate() {
     }
   }
 
-  await writeFile(readmePath, buildReadme(entries), 'utf8')
+  await writeFile(readmePath, buildReadme(entries, readFileSync(readmePath, 'utf8')), 'utf8')
 
   const staleFiles = ['docs/README.md']
   for (const staleFile of staleFiles) {
