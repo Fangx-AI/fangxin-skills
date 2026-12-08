@@ -1,0 +1,4 @@
+interface:
+  display_name: "douyin-account-diagnosis（抖音账号商业与流量诊断）"
+  short_description: "用抖音历史作品数据与逐字稿切片诊断真底盘、商业错配与收敛路径"
+  default_prompt: "请使用 $douyin-account-diagnosis 诊断我的抖音账号历史作品与逐字稿数据，找出真底盘、失血点、商业模式错配并给出止损与收敛方案。"
