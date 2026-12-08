@@ -19,13 +19,13 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 
 ## 1. Media & Content Growth
 
-- **`douyin-account-diagnosis`** — 4-layer Douyin traffic & business model diagnosis with median-first cross-slicing, transcript revealed-preference profiling, business-model routing, and 7–14 day validation plans. ([`skills/douyin-account-diagnosis/`](skills/douyin-account-diagnosis/SKILL.md))
+- **`douyin-account-diagnosis`** — Diagnose Douyin traffic drops, core topics, and monetization misfits from video metrics and transcripts. ([`skills/douyin-account-diagnosis/`](skills/douyin-account-diagnosis/SKILL.md))
 - **[CutDirector](https://github.com/Fangx-AI/cut-director)** (★184) — Talking-head visual director & motion graphics skill for ChatCut (`npx -y skills add Fangx-AI/cut-director -g --all`)
 
 ## 2. GEO & AI Search Acquisition
 
-- **`geo-doctor`** — Inspect what non-JS crawlers actually read on an enterprise website, verify entity facts, generate preview-only fix packs, and retest on the same evidence. ([`skills/geo-doctor/`](skills/geo-doctor/SKILL.md))
-- **`geo-article-writer`** — Write high-citation, low-AI-flavor GEO articles for Chinese AI search engines (Doubao, DeepSeek, Wenxin, Yuanbao, Qwen), supporting both self-media Q&A and official/portal media editorial standards. ([`skills/geo-article-writer/`](skills/geo-article-writer/SKILL.md))
+- **`geo-doctor`** — Audit non-JS crawler readability and missing entity facts on enterprise websites with preview-only fix packs. ([`skills/geo-doctor/`](skills/geo-doctor/SKILL.md))
+- **`geo-article-writer`** — Write high-citation, human-sounding brand GEO articles tailored for Chinese AI search engines. ([`skills/geo-article-writer/`](skills/geo-article-writer/SKILL.md))
 - **[GEO Learning Map](https://github.com/Fangx-AI/geo-learning-map-news)** — Global AI search research, platform updates, and curated Chinese readings.
 
 ## 3. AI Productivity & Solo-Founder Operations
