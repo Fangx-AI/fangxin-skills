@@ -1,5 +1,13 @@
 [
   {
+    "id": "geo-article-writer",
+    "name": "GEO Article Writer",
+    "description": "撰写面向国内 AI 搜索高引用率的品牌 GEO 文章，兼顾自媒体/问答与官媒/门户审稿标准，去除机械 AI 模板味。",
+    "category": "GEO 与内容",
+    "status": "public",
+    "url": "https://github.com/Fangx-AI/geo-article-writer"
+  },
+  {
     "id": "cut-director",
     "name": "Cut Director",
     "description": "为口播、访谈和知识类视频规划视觉节奏、动效、配图与镜头组织。",

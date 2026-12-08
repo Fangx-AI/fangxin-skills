@@ -13,6 +13,7 @@ npx -y skills add Fangx-AI/fangxin-skills -g --all
 # Or install by skill name
 npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g
 npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g
+npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 ```
 
@@ -24,6 +25,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 ## 2. GEO & AI Search Acquisition
 
 - **`geo-doctor`** — Inspect what non-JS crawlers actually read on an enterprise website, verify entity facts, generate preview-only fix packs, and retest on the same evidence. ([`skills/geo-doctor/`](skills/geo-doctor/SKILL.md))
+- **`geo-article-writer`** — Write high-citation, low-AI-flavor GEO articles for Chinese AI search engines (Doubao, DeepSeek, Wenxin, Yuanbao, Qwen), supporting both self-media Q&A and official/portal media editorial standards. ([`skills/geo-article-writer/`](skills/geo-article-writer/SKILL.md))
 - **[GEO Learning Map](https://github.com/Fangx-AI/geo-learning-map-news)** — Global AI search research, platform updates, and curated Chinese readings.
 
 ## 3. AI Productivity & Solo-Founder Operations

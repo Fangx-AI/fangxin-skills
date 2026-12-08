@@ -19,6 +19,7 @@ npx -y skills add Fangx-AI/fangxin-skills -g --all
 # 按板块 / 按需安装单个 Skill
 npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g
 npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g
+npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 ```
 
@@ -44,6 +45,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill xiaodou-skill -g
 | 名称 | 解决什么问题 | 安装 / 入口 |
 | --- | --- | --- |
 | **`geo-doctor`** | 检查不执行 JS 的爬虫实际能读到企业官网的哪些内容，核对法定主体事实缺失与口径矛盾，生成未发布修复预览并复测（不承诺任何平台推荐） | `npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g` · [查看源码](skills/geo-doctor/SKILL.md) · [独立主仓](https://github.com/Fangx-AI/geo-doctor) |
+| **`geo-article-writer`** | 撰写面向国内 AI 搜索（豆包、DeepSeek、文心、元宝、千问）高引用率的品牌 GEO 文章，兼顾自媒体/问答与官媒/门户/地方媒体审稿标准，去除机械 AI 模板味 | `npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g` · [查看源码](skills/geo-article-writer/SKILL.md) · [独立主仓](https://github.com/Fangx-AI/geo-article-writer) |
 | **[GEO 学习地图](https://github.com/Fangx-AI/geo-learning-map-news)** | 全球 AI 搜索研究、平台动态与中文阅读地图 | [Fangx-AI/geo-learning-map-news](https://github.com/Fangx-AI/geo-learning-map-news) |
 
 - **配套实战纪实**：[No.191 Geo-doctor](docs/2026/day-191.md) · [No.196 2026 GEO 白皮书](docs/2026/day-196.md) · [No.202 如何给个人博客做GEO](docs/2026/day-202.md) · [No.213 给客户做GEO的实战步骤](docs/2026/day-213.md) · [No.215 GEO如何归因](docs/2026/day-215.md)
