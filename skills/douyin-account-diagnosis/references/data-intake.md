@@ -6,22 +6,27 @@
 
 常见文件结构：
 - `all-videos-with-text.json`（首选，单文件含互动指标与 `_text` 逐字稿）
-- `all-videos.json` + `transcripts/*.md`（次选，脚本可自动按作品 `id` 关联逐字稿）
+- `all-videos.json` + `transcripts/*.md`（次选，脚本已做 19 位长整型 `id` 字符串保真与 `url` 兜底提取，可准确按作品 `id` 关联逐字稿）
 
 字段映射：
-- 时间：`create_time`（Unix 秒级时间戳）
+- 时间：`create_time`（Unix 秒级时间戳，脚本统一按东八区 UTC+8 转日期）
 - 文本：`title`、`desc`、`caption`（话题标签）、`_text`（逐字稿）
 - 互动：`digg`（赞）、`comment`（评）、`share`（转）、`collect`（藏）
+
+常用参数：
+- `--days 30`（自然日近期窗口，默认 30 天）
+- `--recent-count 20`（最近 N 条作品窗口，默认 20 条，防止账号降频时 30 天窗口样本过少漏掉转向期）
+- `--transcripts <目录>`（当仅传入单文件 JSON/CSV 且逐字稿在独立文件夹时指定）
 
 **逐字稿清洗必做项**：`douyin-open-cli` 导出的 `_text` 常混入图床签名 URL（如 `http://image-dy-...`）和视觉帧描述行（如 `画面显示...`、`图片显示...`、`画面中...`）。统计字数、做语义归类与提取原话证据前，必须由脚本自动剥离这些噪音行。
 
 ## 2. 兼容入口：CSV / 通用 JSON + 逐字稿
 
 支持外部导出表格（飞瓜、蝉妈妈、抖查查、自建 Excel 导出 CSV/JSON），脚本自动识别常见中英文字段别名：
-- 标题：`title` / `标题` / `desc` / `文案`
-- 发布时间：`create_time` / `publish_time` / `date` / `发布时间` / `日期`
+- 标题：`title` / `标题` / `标题 / 发布文案` / `desc` / `文案`
+- 发布时间：`create_time` / `publish_time` / `date` / `发布时间` / `发布日期` / `日期`
 - 互动：`digg`/`likes`/`点赞`，`comment`/`comments`/`评论`，`share`/`shares`/`转发`/`分享`，`collect`/`collects`/`收藏`
-- 逐字稿：`_text` / `transcript` / `text` / `逐字稿` / `口播文案`
+- 逐字稿：`_text` / `transcript` / `text` / `逐字稿` / `口播文案` / `口播逐字稿`
 
 若数据表不含逐字稿，但用户额外提供了逐字稿文件夹或汇总 Markdown，可通过 `--transcripts <路径>` 补充，或在第 2 层按作品标题人工抽读核心样本。
 

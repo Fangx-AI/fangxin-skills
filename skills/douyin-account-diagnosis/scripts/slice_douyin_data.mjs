@@ -2,7 +2,7 @@
 /**
  * 抖音账号作品数据与逐字稿确定性切片脚本（零外部依赖，Node.js >= 18）
  * 用法：
- *   node slice_douyin_data.mjs <目录|JSON文件|CSV文件> [--days 30] [--transcripts <逐字稿目录>] [--json]
+ *   node slice_douyin_data.mjs <目录|JSON文件|CSV文件> [--days 30] [--recent-count 20] [--transcripts <逐字稿目录>] [--json]
  */
 
 import fs from "node:fs";
@@ -16,12 +16,23 @@ const COMMERCIAL_CUES = [
   "评论区", "主页", "置顶", "私信", "链接", "资料", "工具包", "加微", "粉丝群"
 ];
 
+const SELF_DISCLOSURE_RE =
+  /(我自己|我之前|我曾经|我现在|我最近|我个人|我这边|我们团队|我们公司|我们做|我们卖|我们收|我们接|我们帮|我开过|我做过|我卖过|我赚了|我收了|我接过|我带过|我陪跑|我上线|我开发|我的课|我的产品|我的客户|我的团队|我的服务|以我自己)/;
+
+const THIRD_PARTY_RE =
+  /(公开报道|新闻|数据统计|闲鱼|面见了|他们是|他拍抖音|做产品的人|大部分人|很多人|很多老板|很多团队|行业里|市场上|某博主|别人|同行)/;
+
+const CTA_RE =
+  /(评论区|评论\s*[/／]|私信|主页|置顶|小黄车|橱窗|左下角|链接|领取|加微|粉丝群|进群|预约|直播间|团购|报名|下单|点击下方|戳下方|看简介|找我)/;
+
 function parseArgs(argv) {
-  const args = { input: "", days: 30, transcriptsDir: "", asJson: false };
+  const args = { input: "", days: 30, recentCount: 20, transcriptsDir: "", asJson: false };
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i];
     if (token === "--days" && argv[i + 1]) {
       args.days = Math.max(1, Number.parseInt(argv[++i], 10) || 30);
+    } else if (token === "--recent-count" && argv[i + 1]) {
+      args.recentCount = Math.max(3, Number.parseInt(argv[++i], 10) || 20);
     } else if (token === "--transcripts" && argv[i + 1]) {
       args.transcriptsDir = argv[++i];
     } else if (token === "--json") {
@@ -38,7 +49,7 @@ function parseArgs(argv) {
 
 function printUsage() {
   console.log(
-    "用法：node slice_douyin_data.mjs <数据目录|JSON|CSV> [--days 30] [--transcripts <逐字稿目录>] [--json]"
+    "用法：node slice_douyin_data.mjs <数据目录|JSON|CSV> [--days 30] [--recent-count 20] [--transcripts <逐字稿目录>] [--json]"
   );
 }
 
@@ -66,13 +77,20 @@ function parseTimestamp(value) {
     const num = Number(str);
     return num > 1e12 ? Math.floor(num / 1000) : num;
   }
-  const parsed = Date.parse(str.replace(/\//g, "-"));
+  const normalized = str.replace(/\//g, "-");
+  // Treat bare YYYY-MM-DD as Asia/Shanghai noon to avoid timezone date drift
+  if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
+    const parsed = Date.parse(`${normalized}T12:00:00+08:00`);
+    return Number.isNaN(parsed) ? null : Math.floor(parsed / 1000);
+  }
+  const parsed = Date.parse(normalized);
   return Number.isNaN(parsed) ? null : Math.floor(parsed / 1000);
 }
 
+// Always format in Asia/Shanghai (UTC+8)
 function formatDate(ts) {
   if (!ts) return "unknown";
-  const d = new Date(ts * 1000);
+  const d = new Date((ts + 8 * 3600) * 1000);
   const y = d.getUTCFullYear();
   const m = String(d.getUTCMonth() + 1).padStart(2, "0");
   const day = String(d.getUTCDate()).padStart(2, "0");
@@ -90,6 +108,15 @@ function toNum(v) {
     if (Number.isFinite(n)) return n;
   }
   return 0;
+}
+
+function parseJsonPreservingLongIds(rawContent) {
+  // Quote 15-22 digit integer IDs before JSON.parse so JS Number precision never truncates aweme_id
+  const safeContent = rawContent.replace(
+    /("(?:id|aweme_id|video_id)"\s*:\s*)(\d{15,22})(?=\s*[,}\]])/g,
+    '$1"$2"'
+  );
+  return JSON.parse(safeContent);
 }
 
 function parseCsv(content) {
@@ -205,20 +232,31 @@ function extractHashtags(text) {
   return [...new Set(matches.map((m) => m.slice(1).toLowerCase().trim()).filter(Boolean))];
 }
 
+function extractIdFromUrl(url) {
+  if (!url || typeof url !== "string") return "";
+  const m = url.match(/video\/(\d{15,22})/);
+  return m ? m[1] : "";
+}
+
 function normalizeRecord(raw, transcriptMap) {
-  const id = String(raw.id ?? raw.aweme_id ?? raw.video_id ?? raw["作品ID"] ?? "").trim();
-  const title = String(raw.title ?? raw["标题"] ?? "").trim();
+  let id = String(raw.id ?? raw.aweme_id ?? raw.video_id ?? raw["作品ID"] ?? raw["视频ID"] ?? "").trim();
+  const url = String(raw.url ?? raw["链接"] ?? raw["视频链接"] ?? "").trim();
+  const urlId = extractIdFromUrl(url);
+  if (urlId && (!id || /000$/.test(id))) {
+    id = urlId;
+  }
+  const title = String(raw.title ?? raw["标题"] ?? raw["标题 / 发布文案"] ?? raw["标题/发布文案"] ?? "").trim();
   const desc = String(raw.desc ?? raw["文案"] ?? raw["描述"] ?? title).trim();
   const caption = String(raw.caption ?? raw["话题"] ?? "").trim();
   const ts = parseTimestamp(
-    raw.create_time ?? raw.publish_time ?? raw.date ?? raw["发布时间"] ?? raw["日期"]
+    raw.create_time ?? raw.publish_time ?? raw.date ?? raw["发布时间"] ?? raw["发布日期"] ?? raw["日期"]
   );
-  const digg = toNum(raw.digg ?? raw.likes ?? raw.digg_count ?? raw["点赞"]);
-  const comment = toNum(raw.comment ?? raw.comments ?? raw.comment_count ?? raw["评论"]);
-  const share = toNum(raw.share ?? raw.shares ?? raw.share_count ?? raw["转发"] ?? raw["分享"]);
-  const collect = toNum(raw.collect ?? raw.collects ?? raw.collect_count ?? raw["收藏"]);
+  const digg = toNum(raw.digg ?? raw.likes ?? raw.digg_count ?? raw["点赞"] ?? raw["点赞量"] ?? raw["点赞数"]);
+  const comment = toNum(raw.comment ?? raw.comments ?? raw.comment_count ?? raw["评论"] ?? raw["评论量"] ?? raw["评论数"]);
+  const share = toNum(raw.share ?? raw.shares ?? raw.share_count ?? raw["转发"] ?? raw["转发量"] ?? raw["转发数"] ?? raw["分享"] ?? raw["分享量"] ?? raw["分享数"]);
+  const collect = toNum(raw.collect ?? raw.collects ?? raw.collect_count ?? raw["收藏"] ?? raw["收藏量"] ?? raw["收藏数"]);
   let rawText = String(
-    raw._text ?? raw.transcript ?? raw.text ?? raw["逐字稿"] ?? raw["口播文案"] ?? ""
+    raw._text ?? raw.transcript ?? raw.text ?? raw["逐字稿"] ?? raw["口播文案"] ?? raw["口播逐字稿"] ?? ""
   );
   if (!rawText.trim() && id && transcriptMap.has(id)) {
     rawText = transcriptMap.get(id);
@@ -281,46 +319,184 @@ function summarizeGroup(items) {
   };
 }
 
+function detectMonthlyInflections(monthly) {
+  const valid = monthly.filter((m) => m.month !== "unknown" && m.n >= 3);
+  const alerts = [];
+  for (let i = 1; i < valid.length; i++) {
+    const prev = valid[i - 1];
+    const curr = valid[i];
+    if (prev.medianDigg >= 40 && curr.medianDigg <= prev.medianDigg * 0.45) {
+      const dropPct = Math.round((1 - curr.medianDigg / prev.medianDigg) * 100);
+      alerts.push(
+        `${curr.month} 中位赞断崖下滑 ${dropPct}%（${prev.month} ${prev.medianDigg} → ${curr.month} ${curr.medianDigg}，n=${curr.n}）`
+      );
+    }
+  }
+  return alerts;
+}
+
 function extractCommercialSnippets(videos) {
-  const hits = [];
+  const selfHits = [];
+  const thirdPartyHits = [];
   for (const v of videos) {
     if (!v.hasTranscript) continue;
     const sentences = v.cleanText
       .split(/[。！？\n]+/)
       .map((s) => s.trim())
       .filter((s) => s.length >= 8);
-    const matched = [];
+    const selfMatched = [];
+    const thirdMatched = [];
     for (const s of sentences) {
       const cues = COMMERCIAL_CUES.filter((c) => s.includes(c));
-      if (cues.length >= 2 || (cues.length === 1 && /元|万|收费|付费|客单|成交|小黄车|橱窗|私信|加微|团队|两人|销售|商单/.test(s))) {
-        matched.push({ sentence: s.slice(0, 120), cues });
+      const strongHit =
+        cues.length >= 2 ||
+        (cues.length === 1 && /元|万|收费|付费|客单|成交|小黄车|橱窗|私信|加微|团队|两人|销售|商单/.test(s));
+      if (!strongHit) continue;
+      if (SELF_DISCLOSURE_RE.test(s) && !THIRD_PARTY_RE.test(s)) {
+        selfMatched.push(s.slice(0, 120));
+      } else {
+        thirdMatched.push(s.slice(0, 120));
       }
     }
-    if (matched.length > 0) {
-      hits.push({
+    if (selfMatched.length > 0) {
+      selfHits.push({
         date: v.date,
         title: v.title,
         digg: v.digg,
         collect: v.collect,
         comment: v.comment,
-        score: matched.length,
-        samples: matched.slice(0, 2).map((m) => m.sentence)
+        score: selfMatched.length,
+        samples: selfMatched.slice(0, 2)
+      });
+    }
+    if (thirdMatched.length > 0) {
+      thirdPartyHits.push({
+        date: v.date,
+        title: v.title,
+        digg: v.digg,
+        collect: v.collect,
+        comment: v.comment,
+        score: thirdMatched.length,
+        samples: thirdMatched.slice(0, 2)
       });
     }
   }
-  hits.sort((a, b) => b.score - a.score || b.digg - a.digg);
-  return hits.slice(0, 15);
+  selfHits.sort((a, b) => b.score - a.score || b.digg - a.digg);
+  thirdPartyHits.sort((a, b) => b.score - a.score || b.digg - a.digg);
+  return {
+    self: selfHits.slice(0, 10),
+    thirdParty: thirdPartyHits.slice(0, 8)
+  };
 }
 
-function buildReport(videos, days) {
-  const dated = videos.filter((v) => v.create_time !== null).sort((a, b) => a.create_time - b.create_time);
-  const minDate = dated.length ? dated[0].date : "unknown";
-  const maxDate = dated.length ? dated[dated.length - 1].date : "unknown";
-  const latestTs = dated.length ? dated[dated.length - 1].create_time : null;
+function auditCtaCoverage(videos, recentItems) {
+  let descCtaCount = 0;
+  let tailCtaCount = 0;
+  let anyCtaCount = 0;
+  const ctaSamples = [];
+  const noCtaRecentTails = [];
+
+  for (const v of videos) {
+    const descHit = CTA_RE.test(v.desc);
+    const sentences = v.hasTranscript
+      ? v.cleanText
+          .split(/[。！？\n]+/)
+          .map((s) => s.trim())
+          .filter((s) => s.length >= 4)
+      : [];
+    const tailText = sentences.slice(-2).join("。");
+    const tailHit = tailText ? CTA_RE.test(tailText) : false;
+    if (descHit) descCtaCount++;
+    if (tailHit) tailCtaCount++;
+    if (descHit || tailHit) {
+      anyCtaCount++;
+      if (ctaSamples.length < 6) {
+        ctaSamples.push({
+          date: v.date,
+          title: v.title,
+          where: descHit && tailHit ? "文案+结尾" : descHit ? "文案" : "口播结尾",
+          snippet: (descHit ? v.desc : tailText).slice(0, 90)
+        });
+      }
+    }
+  }
+
+  for (const v of recentItems) {
+    if (!v.hasTranscript) continue;
+    const descHit = CTA_RE.test(v.desc);
+    const sentences = v.cleanText
+      .split(/[。！？\n]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 4);
+    const tailText = sentences.slice(-2).join("。");
+    const tailHit = tailText ? CTA_RE.test(tailText) : false;
+    if (!descHit && !tailHit && tailText && noCtaRecentTails.length < 4) {
+      noCtaRecentTails.push({
+        date: v.date,
+        title: v.title,
+        tail: tailText.slice(-90)
+      });
+    }
+  }
+
+  return {
+    total: videos.length,
+    descCtaCount,
+    tailCtaCount,
+    anyCtaCount,
+    ctaSamples,
+    noCtaRecentTails
+  };
+}
+
+function buildTagShift(recentItems, earlierItems, tagStatsMap) {
+  if (!recentItems.length || !earlierItems.length) return [];
+  const recentCounts = new Map();
+  const earlierCounts = new Map();
+  for (const v of recentItems) {
+    for (const t of v.tags) recentCounts.set(t, (recentCounts.get(t) || 0) + 1);
+  }
+  for (const v of earlierItems) {
+    for (const t of v.tags) earlierCounts.set(t, (earlierCounts.get(t) || 0) + 1);
+  }
+  const allTags = new Set([...recentCounts.keys(), ...earlierCounts.keys()]);
+  const shifts = [];
+  for (const tag of allTags) {
+    const stat = tagStatsMap.get(tag);
+    if (!stat || stat.n < 3) continue;
+    const rc = recentCounts.get(tag) || 0;
+    const ec = earlierCounts.get(tag) || 0;
+    const recentShare = rc / recentItems.length;
+    const earlierShare = ec / earlierItems.length;
+    const delta = recentShare - earlierShare;
+    if (Math.abs(delta) >= 0.08) {
+      shifts.push({
+        tag,
+        recentCount: rc,
+        recentShare,
+        earlierCount: ec,
+        earlierShare,
+        delta,
+        medianDigg: stat.medianDigg
+      });
+    }
+  }
+  shifts.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  return shifts.slice(0, 10);
+}
+
+function buildReport(videos, days, recentCount) {
+  const datedDesc = [...videos].sort((a, b) => (b.create_time || 0) - (a.create_time || 0));
+  const datedValid = videos.filter((v) => v.create_time !== null).sort((a, b) => a.create_time - b.create_time);
+  const minDate = datedValid.length ? datedValid[0].date : "unknown";
+  const maxDate = datedValid.length ? datedValid[datedValid.length - 1].date : "unknown";
+  const latestTs = datedValid.length ? datedValid[datedValid.length - 1].create_time : null;
   const cutoffTs = latestTs ? latestTs - days * 86400 : null;
 
-  const recent = cutoffTs ? videos.filter((v) => v.create_time !== null && v.create_time >= cutoffTs) : [];
-  const history = cutoffTs ? videos.filter((v) => v.create_time === null || v.create_time < cutoffTs) : videos;
+  const recentByDays = cutoffTs ? videos.filter((v) => v.create_time !== null && v.create_time >= cutoffTs) : [];
+  const effectiveRecentCount = Math.min(recentCount, videos.length);
+  const recentByCount = datedDesc.slice(0, effectiveRecentCount);
+  const earlierByCount = datedDesc.slice(effectiveRecentCount);
 
   const transcriptCount = videos.filter((v) => v.hasTranscript).length;
   const transcriptRate = videos.length ? transcriptCount / videos.length : 0;
@@ -333,6 +509,8 @@ function buildReport(videos, days) {
     confidence = "中置信度（逐字稿覆盖率低于 50%）";
   }
 
+  const overall = summarizeGroup(videos);
+
   // Monthly breakdown
   const monthMap = new Map();
   for (const v of videos) {
@@ -342,6 +520,7 @@ function buildReport(videos, days) {
   const monthly = [...monthMap.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([month, items]) => ({ month, ...summarizeGroup(items) }));
+  const monthlyInflections = detectMonthlyInflections(monthly);
 
   // Hashtag breakdown
   const tagMap = new Map();
@@ -363,12 +542,18 @@ function buildReport(videos, days) {
       return b.medianDigg - a.medianDigg || b.n - a.n;
     });
 
+  const validTagSet = new Set(tagStats.filter((t) => !t.smallSample).map((t) => t.tag));
+  const tagStatsMap = new Map(tagStats.map((t) => [t.tag, t]));
+  const uncoveredCount = videos.filter((v) => !v.tags.some((t) => validTagSet.has(t))).length;
+  const uncoveredRate = videos.length ? uncoveredCount / videos.length : 0;
+
   const validTags = tagStats.filter((t) => !t.smallSample);
   const topTags = validTags.slice(0, 12);
   const bottomTags = [...validTags]
     .sort((a, b) => a.medianDigg - b.medianDigg || b.n - a.n)
     .slice(0, 8);
   const smallSampleTopTags = tagStats.filter((t) => t.smallSample).slice(0, 5);
+  const tagShift = buildTagShift(recentByCount, earlierByCount, tagStatsMap);
 
   const topDigg = [...videos].sort((a, b) => b.digg - a.digg).slice(0, 10);
   const topCollectRatio = [...videos]
@@ -383,6 +568,10 @@ function buildReport(videos, days) {
     .filter((v) => v.digg >= 30)
     .sort((a, b) => b.share / b.digg - a.share / a.digg)
     .slice(0, 8);
+  const lowDiggHighComment = [...videos]
+    .filter((v) => v.digg >= 10 && v.digg < overall.medianDigg && v.comment / v.digg >= 0.15)
+    .sort((a, b) => b.comment / b.digg - a.comment / a.digg)
+    .slice(0, 8);
 
   return {
     meta: {
@@ -391,33 +580,58 @@ function buildReport(videos, days) {
       transcriptCount,
       transcriptRate,
       confidence,
-      windowDays: days
+      windowDays: days,
+      recentCount: effectiveRecentCount,
+      uncoveredCount,
+      uncoveredRate
     },
-    overall: summarizeGroup(videos),
-    recentWindow: { ...summarizeGroup(recent), items: recent.sort((a, b) => (b.create_time || 0) - (a.create_time || 0)) },
-    historyWindow: summarizeGroup(history),
+    overall,
+    recentWindow: { ...summarizeGroup(recentByDays), items: recentByDays.sort((a, b) => (b.create_time || 0) - (a.create_time || 0)) },
+    recentCountWindow: { ...summarizeGroup(recentByCount), items: recentByCount },
+    earlierCountWindow: summarizeGroup(earlierByCount),
     monthly,
+    monthlyInflections,
     topTags,
     bottomTags,
     smallSampleTopTags,
+    tagShift,
     topDigg,
     topCollectRatio,
     topCommentRatio,
     topShareRatio,
-    commercialSnippets: extractCommercialSnippets(videos)
+    lowDiggHighComment,
+    commercialSnippets: extractCommercialSnippets(videos),
+    ctaAudit: auditCtaCoverage(videos, recentByCount)
   };
 }
 
 function renderMarkdown(report) {
-  const { meta, overall, recentWindow, historyWindow, monthly, topTags, bottomTags, smallSampleTopTags } = report;
+  const {
+    meta,
+    overall,
+    recentWindow,
+    recentCountWindow,
+    earlierCountWindow,
+    monthly,
+    monthlyInflections,
+    topTags,
+    bottomTags,
+    smallSampleTopTags,
+    tagShift,
+    commercialSnippets,
+    ctaAudit
+  } = report;
   const lines = [];
   lines.push("# 抖音账号确定性切片基线");
   lines.push("");
-  lines.push(`- 作品总数：**${meta.totalVideos}** 条（时间范围：${meta.dateRange}）`);
+  lines.push(`- 作品总数：**${meta.totalVideos}** 条（时间范围：${meta.dateRange}，东八区日期）`);
   lines.push(`- 逐字稿覆盖：**${meta.transcriptCount}/${meta.totalVideos}**（${pct(meta.transcriptCount, meta.totalVideos)}）`);
   lines.push(`- 诊断置信度：**${meta.confidence}**`);
+  lines.push(
+    `- 无有效标签（n>=3）覆盖占比：**${meta.uncoveredCount}/${meta.totalVideos}**（${pct(meta.uncoveredCount, meta.totalVideos)}）${meta.uncoveredRate > 0.25 ? " ⚠️ 超过 25%，第 1 层须结合标题与逐字稿做语义重聚类" : ""}`
+  );
   lines.push("");
-  lines.push("## 1. 整体与时间窗对比（以最新作品日期回溯）");
+  lines.push("## 1. 整体与双时间窗对比（防止低频期漏掉转向窗口）");
   lines.push("");
   lines.push("| 窗口 | 条数 | 均赞 | 中位赞 | 中位藏 | 藏赞比 | 评赞比 | 转赞比 |");
   lines.push("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
@@ -428,10 +642,13 @@ function renderMarkdown(report) {
     `| 近 ${meta.windowDays} 天 | ${recentWindow.n} | ${recentWindow.avgDigg} | ${recentWindow.medianDigg} | ${recentWindow.medianCollect} | ${(recentWindow.collectRatio * 100).toFixed(1)}% | ${(recentWindow.commentRatio * 100).toFixed(1)}% | ${(recentWindow.shareRatio * 100).toFixed(1)}% |`
   );
   lines.push(
-    `| 更早历史 | ${historyWindow.n} | ${historyWindow.avgDigg} | ${historyWindow.medianDigg} | ${historyWindow.medianCollect} | ${(historyWindow.collectRatio * 100).toFixed(1)}% | ${(historyWindow.commentRatio * 100).toFixed(1)}% | ${(historyWindow.shareRatio * 100).toFixed(1)}% |`
+    `| 最近 ${meta.recentCount} 条 | ${recentCountWindow.n} | ${recentCountWindow.avgDigg} | ${recentCountWindow.medianDigg} | ${recentCountWindow.medianCollect} | ${(recentCountWindow.collectRatio * 100).toFixed(1)}% | ${(recentCountWindow.commentRatio * 100).toFixed(1)}% | ${(recentCountWindow.shareRatio * 100).toFixed(1)}% |`
+  );
+  lines.push(
+    `| 更早历史（剔除近 ${meta.recentCount} 条） | ${earlierCountWindow.n} | ${earlierCountWindow.avgDigg} | ${earlierCountWindow.medianDigg} | ${earlierCountWindow.medianCollect} | ${(earlierCountWindow.collectRatio * 100).toFixed(1)}% | ${(earlierCountWindow.commentRatio * 100).toFixed(1)}% | ${(earlierCountWindow.shareRatio * 100).toFixed(1)}% |`
   );
   lines.push("");
-  lines.push("## 2. 月度趋势");
+  lines.push("## 2. 月度趋势与拐点预警");
   lines.push("");
   lines.push("| 月份 | 条数 | 均赞 | 中位赞 | 藏赞比 | 评赞比 |");
   lines.push("| --- | ---: | ---: | ---: | ---: | ---: |");
@@ -439,6 +656,13 @@ function renderMarkdown(report) {
     lines.push(
       `| ${m.month} | ${m.n} | ${m.avgDigg} | ${m.medianDigg} | ${(m.collectRatio * 100).toFixed(1)}% | ${(m.commentRatio * 100).toFixed(1)}% |`
     );
+  }
+  if (monthlyInflections.length > 0) {
+    lines.push("");
+    lines.push("**月度中位赞显著断崖拐点**：");
+    for (const alert of monthlyInflections) {
+      lines.push(`- ${alert}`);
+    }
   }
   lines.push("");
   lines.push("## 3. 高频话题标签切片（有效样本 n >= 3，孤例单独隔离）");
@@ -462,6 +686,19 @@ function renderMarkdown(report) {
       `| #${t.tag} | ${t.n} | ${t.avgDigg} | ${t.medianDigg} | ${(t.collectRatio * 100).toFixed(1)}% | ${(t.commentRatio * 100).toFixed(1)}% | ${t.bestTitle.slice(0, 26)} |`
     );
   }
+  if (tagShift.length > 0) {
+    lines.push("");
+    lines.push(`### 近期选题位移（最近 ${meta.recentCount} 条 vs 更早历史，变化 >= 8pp）`);
+    lines.push("");
+    lines.push("| 标签 | 近期占比 | 更早占比 | 占比变化 | 全量中位赞 |");
+    lines.push("| --- | ---: | ---: | ---: | ---: |");
+    for (const s of tagShift) {
+      const sign = s.delta >= 0 ? "+" : "";
+      lines.push(
+        `| #${s.tag} | ${(s.recentShare * 100).toFixed(1)}% (${s.recentCount}) | ${(s.earlierShare * 100).toFixed(1)}% (${s.earlierCount}) | ${sign}${(s.delta * 100).toFixed(1)}pp | ${s.medianDigg} |`
+      );
+    }
+  }
   if (smallSampleTopTags.length > 0) {
     lines.push("");
     lines.push("### 孤例/小样本标签提醒（n < 3，不参与稳定底盘排名）");
@@ -470,12 +707,12 @@ function renderMarkdown(report) {
     }
   }
   lines.push("");
-  lines.push(`## 4. 近 ${meta.windowDays} 天作品明细`);
+  lines.push(`## 4. 最近 ${meta.recentCount} 条作品明细`);
   lines.push("");
-  if (recentWindow.items.length === 0) {
-    lines.push("- 近窗口无作品。");
+  if (recentCountWindow.items.length === 0) {
+    lines.push("- 无作品记录。");
   } else {
-    for (const v of recentWindow.items.slice(0, 15)) {
+    for (const v of recentCountWindow.items.slice(0, 20)) {
       lines.push(`- ${v.date} ｜ 赞 ${v.digg} / 藏 ${v.collect} / 评 ${v.comment} / 转 ${v.share} ｜ ${v.title}`);
     }
   }
@@ -497,16 +734,59 @@ function renderMarkdown(report) {
     lines.push(`- ${v.date} ｜ 评赞比 ${pct(v.comment, v.digg)}（赞 ${v.digg} / 评 ${v.comment}）｜ ${v.title}`);
   }
   lines.push("");
-  lines.push("## 6. 逐字稿商业与供给线索摘录（供第 2 层逆向画像）");
+  lines.push("### 转赞比最高（赞 >= 30，社交货币/破圈拉新信号）");
+  for (const v of report.topShareRatio) {
+    lines.push(`- ${v.date} ｜ 转赞比 ${pct(v.share, v.digg)}（赞 ${v.digg} / 转 ${v.share}）｜ ${v.title}`);
+  }
+  if (report.lowDiggHighComment.length > 0) {
+    lines.push("");
+    lines.push(`### 低赞高评赞比异常池（赞 10~${overall.medianDigg - 1} 且评赞比 >= 15%，缺评论原文时标「待核实：求购或争议」）`);
+    for (const v of report.lowDiggHighComment) {
+      lines.push(`- ${v.date} ｜ 赞 ${v.digg} / 评 ${v.comment}（评赞比 ${pct(v.comment, v.digg)}）/ 藏 ${v.collect} ｜ ${v.title}`);
+    }
+  }
   lines.push("");
-  if (report.commercialSnippets.length === 0) {
-    lines.push("- 未在逐字稿中检测到明显商业/供给线索（可能缺少逐字稿或内容完全未提商业承接）。");
+  lines.push("## 6. 逐字稿商业与供给线索摘录（区分作者自述 vs 他人/行业提及）");
+  lines.push("");
+  lines.push("### 6.1 第一人称作者自述线索（优先作为第 2 层真实变现与供给证据）");
+  if (commercialSnippets.self.length === 0) {
+    lines.push("- 未检测到明确第一人称商业自述（可能缺少逐字稿，或作者很少在口播中披露自身业务）。");
   } else {
-    for (const h of report.commercialSnippets) {
+    for (const h of commercialSnippets.self) {
       lines.push(`- **${h.date}｜${h.title}**（赞 ${h.digg} / 藏 ${h.collect} / 评 ${h.comment}）`);
       for (const s of h.samples) {
         lines.push(`  - 「${s}」`);
       }
+    }
+  }
+  lines.push("");
+  lines.push("### 6.2 他人案例 / 行业观点提及（仅反映关注方向，禁止直接当成作者本人团队或成交记录）");
+  if (commercialSnippets.thirdParty.length === 0) {
+    lines.push("- 无明显行业/他人商业提及。");
+  } else {
+    for (const h of commercialSnippets.thirdParty) {
+      lines.push(`- **${h.date}｜${h.title}**（赞 ${h.digg} / 藏 ${h.collect} / 评 ${h.comment}）`);
+      for (const s of h.samples) {
+        lines.push(`  - 「${s}」`);
+      }
+    }
+  }
+  lines.push("");
+  lines.push("## 7. 转化承接（CTA）覆盖率与尾句抽样");
+  lines.push("");
+  lines.push(
+    `- 显式 CTA 覆盖：**${ctaAudit.anyCtaCount}/${ctaAudit.total}**（${pct(ctaAudit.anyCtaCount, ctaAudit.total)}；其中文案含 CTA ${ctaAudit.descCtaCount} 条，口播结尾含 CTA ${ctaAudit.tailCtaCount} 条）`
+  );
+  if (ctaAudit.ctaSamples.length > 0) {
+    lines.push("- 含 CTA 样本：");
+    for (const c of ctaAudit.ctaSamples) {
+      lines.push(`  - ${c.date}｜${c.title}（${c.where}）：「${c.snippet}」`);
+    }
+  }
+  if (ctaAudit.noCtaRecentTails.length > 0) {
+    lines.push("- 近期无显式 CTA 的口播尾句抽样（用于判断是否“讲完就走”）：");
+    for (const t of ctaAudit.noCtaRecentTails) {
+      lines.push(`  - ${t.date}｜${t.title}：「...${t.tail}」`);
     }
   }
   return lines.join("\n");
@@ -524,7 +804,7 @@ function main() {
   if (dataFile.toLowerCase().endsWith(".csv")) {
     records = parseCsv(rawContent);
   } else {
-    const parsed = JSON.parse(rawContent);
+    const parsed = parseJsonPreservingLongIds(rawContent);
     if (Array.isArray(parsed)) {
       records = parsed;
     } else if (Array.isArray(parsed.videos)) {
@@ -540,7 +820,7 @@ function main() {
   }
   const transcriptMap = loadTranscriptMap(transcriptsDir);
   const videos = records.map((r) => normalizeRecord(r, transcriptMap));
-  const report = buildReport(videos, args.days);
+  const report = buildReport(videos, args.days, args.recentCount);
   if (args.asJson) {
     console.log(JSON.stringify(report, null, 2));
   } else {
