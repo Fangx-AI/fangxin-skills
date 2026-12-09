@@ -31,12 +31,12 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 
 | 名称 | 解决什么问题 | 安装 / 入口 |
 | --- | --- | --- |
-| [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) | 一键诊断你的抖音账号 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g` |
-| [**`douyin-get`**](skills/douyin-get/SKILL.md) | 一键扒抖音数据与口播文案 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-get -g` |
-| **[CutDirector](https://github.com/Fangx-AI/cut-director)**（★184） | 一键给口播视频做动效 | `npx -y skills add Fangx-AI/cut-director -g --all` |
-| **[water-koubo](https://github.com/waterbrojx/water-koubo)**（开源推荐） | 一键二创抖音爆款口播文案 | `npx -y skills add waterbrojx/water-koubo -g --all` |
-| **[weiyu-vibevideo-skills](https://github.com/sakuraoxo-clio/weiyu-vibevideo-skills)**（开源推荐） | AI 剪辑人后大字与圆窗关系图 | `npx -y skills add sakuraoxo-clio/weiyu-vibevideo-skills -g --all` |
-| **[墨芽封面](https://github.com/Fangx-AI/video-cover-studio)** | 一键做小红书爆款封面 | [Fangx-AI/video-cover-studio](https://github.com/Fangx-AI/video-cover-studio) |
+| [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md)（自研） | 一键诊断你的抖音账号 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g` |
+| [**`douyin-get`**](skills/douyin-get/SKILL.md)（自研） | 一键扒抖音数据与口播文案 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-get -g` |
+| **[CutDirector](https://github.com/Fangx-AI/cut-director)**（自研 · ★184） | 一键给口播视频做动效 | `npx -y skills add Fangx-AI/cut-director -g --all` |
+| **[water-koubo](https://github.com/waterbrojx/water-koubo)**（他人开源） | 一键二创抖音爆款口播文案 | `npx -y skills add waterbrojx/water-koubo -g --all` |
+| **[weiyu-vibevideo-skills](https://github.com/sakuraoxo-clio/weiyu-vibevideo-skills)**（他人开源） | AI 剪辑人后大字与圆窗关系图 | `npx -y skills add sakuraoxo-clio/weiyu-vibevideo-skills -g --all` |
+| **[墨芽封面](https://github.com/Fangx-AI/video-cover-studio)**（自研） | 一键做小红书爆款封面 | [Fangx-AI/video-cover-studio](https://github.com/Fangx-AI/video-cover-studio) |
 
 - **配套实战纪实**：[No.219 抖音推出CLI](docs/2026/day-218.md) · [No.216 如何打造上瘾短视频](docs/2026/day-216.md) · [No.157 搭建自己的自媒体工作台](docs/2026/day-157.md)
 
@@ -48,9 +48,9 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 
 | 名称 | 解决什么问题 | 安装 / 入口 |
 | --- | --- | --- |
-| [**`geo-doctor`**](skills/geo-doctor/SKILL.md) | 一键体检企业官网 GEO | `npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g` |
-| [**`geo-article-writer`**](skills/geo-article-writer/SKILL.md) | 一键写出高引用 GEO 文章 | `npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g` |
-| **[GEO 学习地图](https://github.com/Fangx-AI/geo-learning-map-news)** | 全球 AI 搜索与 GEO 动态地图 | [Fangx-AI/geo-learning-map-news](https://github.com/Fangx-AI/geo-learning-map-news) |
+| [**`geo-doctor`**](skills/geo-doctor/SKILL.md)（自研） | 一键体检企业官网 GEO | `npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g` |
+| [**`geo-article-writer`**](skills/geo-article-writer/SKILL.md)（自研） | 一键写出高引用 GEO 文章 | `npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g` |
+| **[GEO 学习地图](https://github.com/Fangx-AI/geo-learning-map-news)**（自研） | 全球 AI 搜索与 GEO 动态地图 | [Fangx-AI/geo-learning-map-news](https://github.com/Fangx-AI/geo-learning-map-news) |
 
 - **配套实战纪实**：[No.191 Geo-doctor](docs/2026/day-191.md) · [No.196 2026 GEO 白皮书](docs/2026/day-196.md) · [No.202 如何给个人博客做GEO](docs/2026/day-202.md) · [No.213 给客户做GEO的实战步骤](docs/2026/day-213.md) · [No.215 GEO如何归因](docs/2026/day-215.md)
 
@@ -62,7 +62,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 
 | 名称 | 解决什么问题 | 安装 / 入口 |
 | --- | --- | --- |
-| **[高性价比人生指南 better-life](https://github.com/Fangx-AI/better-life)**（★50+） | 650 条普通人省钱避坑指南 | [Fangx-AI/better-life](https://github.com/Fangx-AI/better-life) |
+| **[高性价比人生指南 better-life](https://github.com/Fangx-AI/better-life)**（自研 · ★50+） | 650 条普通人省钱避坑指南 | [Fangx-AI/better-life](https://github.com/Fangx-AI/better-life) |
 
 - **配套实战纪实**：[No.182 把《高性价比人生指南》做成网站](docs/2026/day-182.md) · [No.175 VibeCoding 想赚到钱的本质](docs/2026/day-175.md) · [No.151 如何大幅度降低 Token 消耗量](docs/2026/day-151.md)
 
