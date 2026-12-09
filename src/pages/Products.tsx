@@ -4,6 +4,8 @@ import { ExternalLink } from '../icons'
 interface Product {
   title: string
   tagline: string
+  detail: string
+  access: string
   url: string
   type: string
   /**
@@ -18,7 +20,9 @@ interface Product {
 const PRODUCTS: Product[] = [
   {
     title: 'Image2.fun',
-    tagline: 'GPT-Image-2 提示词与生图工具站',
+    tagline: '提示词与 AI 生图工具站',
+    detail: '面向需要制作图片的创作者，提供提示词参考与生图入口。可先浏览站内示例，再根据自己的画面需求使用工具。',
+    access: '模型、额度与价格以 Image2.fun 当前页面为准；使用前查看站内说明。',
     url: 'https://image2.fun',
     type: '在线工具站',
     cover: '/images/product-image2',
@@ -27,6 +31,8 @@ const PRODUCTS: Product[] = [
   {
     title: 'AIGC 财富自由之路',
     tagline: '小报童付费专栏',
+    detail: '面向关注 AI 与一人公司实践的读者。购买前可在小报童查看专栏介绍、目录与可预览内容，判断是否适合自己。',
+    access: '这是付费阅读产品，订阅价格与权益以小报童购买页为准。',
     url: 'https://xiaobot.net/p/DuzhouMoney?refer=70e80a00-8534-4603-a6dd-69d97e47dc9c',
     type: '付费专栏',
     cover: '/images/product-aigc',
@@ -96,6 +102,8 @@ export function Products() {
               >
                 {p.tagline}
               </p>
+              <p className="text-sm leading-relaxed mt-4">{p.detail}</p>
+              <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-2)' }}>{p.access}</p>
             </div>
 
             {/* Right-side thumbnail — small visual anchor, doesn't crowd the text. */}

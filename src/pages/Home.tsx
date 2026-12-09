@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 export function Home() {
   useEffect(() => {
     const previousTitle = document.title
-    document.title = '方鑫三个金'
+    document.title = '方鑫三个金｜一人公司纪实、AI 工具与 GEO 实践'
     return () => {
       document.title = previousTitle
     }
@@ -14,7 +14,17 @@ export function Home() {
     <article className="reading-column" style={{ margin: '40px auto 10px' }}>
       {/* Visually hidden h1 — present in DOM for SEO / screen readers, but the
           minimalist hero (photo + caption) carries the visible identity. */}
-      <h1 className="sr-only">方鑫三个金 — 一人公司公开记录</h1>
+      <section className="prose-zh" style={{ marginBottom: '32px' }}>
+        <h1 style={{ fontSize: 'clamp(1.4rem, 4vw, 2rem)' }}>方鑫三个金｜一人公司纪实</h1>
+        <p>方鑫（方鑫三个金）是一人公司实践者与 AI 工具创作者，持续公开记录产品开发、内容创作与 GEO 实践。作品包括 Image2.fun、Cut Director 和 GEO Article Writer。</p>
+        <p><Link to="/journal">阅读实践日志</Link> · <Link to="/skills">使用公开 Skills</Link> · <Link to="/products">查看产品</Link> · <Link to="/about">交流合作</Link></p>
+        <h2>从这些实践开始</h2>
+        <ul>
+          <li>GEO：<Link to="/journal/day-202">个人博客如何做 GEO</Link> · <Link to="/journal/day-213">客户项目实战步骤</Link> · <Link to="/journal/day-223">面向 AI 搜索的文章写作</Link></li>
+          <li>内容创作：<Link to="/journal/day-216">短视频内容与注意力</Link> · <Link to="/journal/day-157">自媒体工作台</Link></li>
+          <li>AI 工具：<Link to="/journal/day-214">给网站接入 Google 登录</Link> · <Link to="/journal/day-224">我的 AI 订阅花销</Link></li>
+        </ul>
+      </section>
 
       <picture>
         <source

@@ -58,6 +58,13 @@ export function Skills({ initialEntries }: { initialEntries?: SkillEntry[] } = {
         这里记录我做过、正在使用和持续迭代的 Skill。
       </p>
 
+      <section className="prose-zh" style={{ marginBottom: '40px' }}>
+        <h2>选择与安装</h2>
+        <p>官网诊断选 GEO Doctor；品牌文章选 GEO Article Writer；抖音数据整理选 douyin-get；账号经营复盘选抖音账号诊断。</p>
+        <p>在支持 Skills 的 Agent 中安装主仓库：</p>
+        <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>npx -y skills add Fangx-AI/fangxin-skills -g --all</pre>
+        <p>各工具的输入要求、示例、依赖和使用授权见下方官方仓库；本地工具需按其说明完成环境配置。</p>
+      </section>
       {loading ? (
         <div aria-busy="true" aria-live="polite">
           {Array.from({ length: 6 }).map((_, index) => (

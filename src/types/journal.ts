@@ -3,6 +3,7 @@ export interface JournalEntry {
   title: string
   summary: string
   content: string
+  headings?: Record<string, number>
   tags: string[]
   cover?: string
   images?: string[]

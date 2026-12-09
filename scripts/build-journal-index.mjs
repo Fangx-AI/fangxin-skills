@@ -20,6 +20,7 @@
  * Run as part of `npm run check:release`. Idempotent — safe to run repeatedly.
  */
 
+import { buildBodyBlocks } from './journal-markdown-format.mjs'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -213,6 +214,7 @@ async function build() {
       title: entry.title,
       summary: entry.summary,
       content: entry.content ?? '',
+      headings: Object.fromEntries(buildBodyBlocks(entry).filter(b => b.kind === 'heading').map(b => [b.lines[0], b.level])),
       tags: Array.isArray(entry.tags) ? entry.tags : [],
       cover: entry.cover ?? '',
       images: Array.isArray(entry.images) ? entry.images : [],

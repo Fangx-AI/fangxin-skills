@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { createElement, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { JournalIndexEntry, ResolvedJournalEntry } from '../types/journal'
 import { findJournalIndexBySlug, getDisplayJournalTitle } from '../utils/journal'
@@ -50,7 +50,7 @@ function EntryBody({ entry }: { entry: ResolvedJournalEntry }) {
   }
   return (
     <>
-      {entry.content.split(/(\[IMG:\d+\])/).map((part, i) => {
+      {entry.content.split(/(\[IMG:\d+\]|\r?\n)/).map((part, i) => {
         const imgMatch = part.match(/^\[IMG:(\d+)\]$/)
         if (imgMatch && entry.images) {
           const imgIdx = parseInt(imgMatch[1], 10)
@@ -69,6 +69,9 @@ function EntryBody({ entry }: { entry: ResolvedJournalEntry }) {
             </figure>
           )
         }
+        if (!part.trim()) return null
+        const level = entry.headings?.[part.trim()]
+        if (level && level >= 2 && level <= 6) return createElement('h' + level, { key: i }, part.trim())
         return (
           <p key={i} className="whitespace-pre-line">
             {part}

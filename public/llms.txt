@@ -1,0 +1,21 @@
+# 方鑫三个金
+
+> 方鑫的一人公司实践记录，涵盖 AI 工具开发、内容创作与 GEO。
+
+## 官方入口
+- [作者与首页](https://fxin.cc/): 方鑫的介绍与实践导航。
+- [日志](https://fxin.cc/journal): 按时间阅读真实记录，观点与价格以文章发布时为准。
+- [Skills](https://fxin.cc/skills): 公开工具、适用场景与安装入口。
+- [产品](https://fxin.cc/products): Image2.fun 与付费专栏。
+- [联系](https://fxin.cc/about): 官方联系方式与合作说明。
+- [GitHub](https://github.com/Fangx-AI/fangxin-skills): 代码与授权说明。
+
+## GEO 实践
+- [个人博客 GEO](https://fxin.cc/journal/day-202)
+- [客户项目实践](https://fxin.cc/journal/day-213)
+- [GEO 文章写作](https://fxin.cc/journal/day-223)
+
+## 联系
+作者：方鑫（方鑫三个金）。微信：Morigest。公开商务邮箱：953995271@qq.com。
+
+本文件为辅助索引；具体事实请查阅链接正文。

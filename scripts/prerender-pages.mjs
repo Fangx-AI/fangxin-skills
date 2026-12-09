@@ -48,6 +48,12 @@ function withPageHead(html, metadata) {
     `<meta name="twitter:title" content="${escapeAttribute(title)}" />`,
     `<meta name="twitter:description" content="${escapeAttribute(description)}" />`,
   ]
+  meta.push(`<script type="application/ld+json">${safeJson({
+    '@context': 'https://schema.org', '@graph': [
+      { '@type': 'Person', '@id': origin + '/#person', name: '方鑫', alternateName: '方鑫三个金', url: origin + '/', sameAs: ['https://github.com/Fangx-AI'], email: 'mailto:953995271@qq.com' },
+      { '@type': 'WebSite', '@id': origin + '/#website', name: '方鑫三个金', url: origin + '/', inLanguage: 'zh-CN', publisher: { '@id': origin + '/#person' } }
+    ]
+  })}</script>`)
   if (publishedAt) {
     meta.push(`<meta property="article:published_time" content="${escapeAttribute(publishedAt)}" />`)
   }
@@ -59,7 +65,9 @@ function withPageHead(html, metadata) {
       description,
       datePublished: publishedAt || undefined,
       mainEntityOfPage: url,
-      author: { '@type': 'Person', name: '方鑫' },
+      author: { '@type': 'Person', '@id': origin + '/#person', name: '方鑫', url: origin + '/about' },
+      image: entry.cover ? new URL(entry.cover, origin).href : undefined,
+      inLanguage: 'zh-CN',
     })}</script>`)
   }
   return cleaned.replace('</head>', `    ${meta.join('\n    ')}\n  </head>`)
@@ -76,8 +84,9 @@ const vite = await createServer({
 try {
   const { AppRoutes } = await vite.ssrLoadModule('/src/App.tsx')
   async function renderPage(route, metadata, data = {}) {
-    const markup = renderToString(createElement(StaticRouter, { location: route },
+    let markup = renderToString(createElement(StaticRouter, { location: route },
       createElement(AppRoutes, data)))
+    markup = markup.replace(/<a\b[^>]*href="mailto:953995271@qq.com"[^>]*>[\s\S]*?<\/a>/g, match => '<!--email_off-->' + match + '<!--/email_off-->')
     if (!markup.includes('<h1')) throw new Error(`Page did not render a heading: ${route}`)
     const payload = [
       data.prerenderData && `window.__PRERENDERED_JOURNAL__=${safeJson(data.prerenderData)}`,
@@ -99,7 +108,7 @@ try {
   }
 
   const staticPages = [
-    { route: '/', title: '方鑫三个金', description: '方鑫的一人公司公开记录：每天的所做、所想、所踩的坑都写下来，不包装，不美化。' },
+    { route: '/', title: '方鑫三个金｜一人公司纪实、AI 工具与 GEO 实践', description: '方鑫的一人公司实践记录：AI 工具开发、内容创作与 GEO。阅读真实项目日志，了解 Image2.fun、Cut Director 与公开 Skills。' },
     { route: '/journal', title: '日志 · 方鑫三个金', description: '一人公司创业的日常记录。没有美化、没有包装，把每一天的所做、所想、所踩的坑都写下来。', siteData: { journalIndex: index } },
     { route: '/skills', title: 'Skill · 方鑫三个金', description: '方鑫做过、正在使用和持续迭代的 Skill，把反复做的事写成可复用的能力。', siteData: { skills } },
     { route: '/products', title: '产品 · 方鑫三个金', description: '方鑫独立制作的产品与工具。' },
@@ -130,6 +139,8 @@ try {
       throw new Error(`Journal page did not render article content: ${slug}`)
     }
   }
+  const notFound = await renderPage('/404', { title: '页面未找到 · 方鑫三个金', description: '该页面不存在，请返回首页或日志目录。', url: origin + '/404' })
+  await writeFile(path.join(dist, '404.html'), notFound.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace('</head>', '<meta name="robots" content="noindex" /></head>'))
   console.log(`Prerendered ${staticPages.length} site pages and ${index.length} journal articles into dist/`)
 } finally {
   await vite.close()

@@ -1,11 +1,35 @@
 [
   {
+    "id": "douyin-get",
+    "name": "抖音数据与逐字稿",
+    "category": "研究与阅读",
+    "description": "在本地获取作品数据并通过离线语音识别整理口播逐字稿，供内容复盘与账号诊断使用。",
+    "status": "public",
+    "url": "https://github.com/Fangx-AI/fangxin-skills/tree/main/skills/douyin-get"
+  },
+  {
+    "id": "douyin-account-diagnosis",
+    "name": "抖音账号诊断",
+    "category": "内容与经营",
+    "description": "根据作品数据和内容样本，分析账号定位、流量表现与商业转化，给出下一步行动建议。",
+    "status": "public",
+    "url": "https://github.com/Fangx-AI/fangxin-skills/tree/main/skills/douyin-account-diagnosis"
+  },
+  {
+    "id": "geo-doctor",
+    "name": "GEO Doctor",
+    "category": "GEO 与网站",
+    "description": "输入官网地址，检查原始 HTML、爬虫访问、实体信息与引用线索，输出分优先级的整改报告。",
+    "status": "public",
+    "url": "https://github.com/Fangx-AI/fangxin-skills/tree/main/skills/geo-doctor"
+  },
+  {
     "id": "geo-article-writer",
     "name": "GEO Article Writer",
-    "description": "撰写面向国内 AI 搜索高引用率的品牌 GEO 文章，兼顾自媒体/问答与官媒/门户审稿标准，去除机械 AI 模板味。",
+    "description": "先核对品牌事实与来源，再按发布渠道撰写 GEO 文章，并检查事实边界、重复表达与合规红线。",
     "category": "GEO 与内容",
     "status": "public",
-    "url": "https://github.com/Fangx-AI/geo-article-writer"
+    "url": "https://github.com/Fangx-AI/fangxin-skills/tree/main/skills/geo-article-writer"
   },
   {
     "id": "cut-director",
