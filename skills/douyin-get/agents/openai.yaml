@@ -1,0 +1,4 @@
+interface:
+  display_name: "douyin-get（抖音数据与口播逐字稿离线获取）"
+  short_description: "0 API 费，离线批量获取抖音博主全部作品数据表与带标点口播逐字稿"
+  default_prompt: "请使用 $douyin-get 提取这个抖音博主主页的全部作品数据，并将点赞 Top 10 的视频离线转成带标点口播逐字稿（转完自动清理临时视频）。"

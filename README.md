@@ -17,6 +17,7 @@
 npx -y skills add Fangx-AI/fangxin-skills -g --all
 
 # 按板块 / 按需安装单个 Skill
+npx -y skills add Fangx-AI/fangxin-skills --skill douyin-get -g
 npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g
 npx -y skills add Fangx-AI/fangxin-skills --skill geo-doctor -g
 npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
@@ -30,6 +31,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 
 | 名称 | 解决什么问题 | 安装 / 入口 |
 | --- | --- | --- |
+| [**`douyin-get`**](skills/douyin-get/SKILL.md) | 0 API 费，离线批量扒抖音博主数据与口播逐字稿 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-get -g` |
 | [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) | 一键诊断你的抖音账号 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g` |
 | **[CutDirector](https://github.com/Fangx-AI/cut-director)**（★184） | 一键给口播视频做动效 | `npx -y skills add Fangx-AI/cut-director -g --all` |
 | **[墨芽封面工作室 video-cover-studio](https://github.com/Fangx-AI/video-cover-studio)** | 爬取 5000+ 爆款封面，一键做小红书封面 | [Fangx-AI/video-cover-studio](https://github.com/Fangx-AI/video-cover-studio) |
