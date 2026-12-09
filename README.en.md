@@ -22,6 +22,8 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 - [**`douyin-get`**](skills/douyin-get/SKILL.md) — Zero-API-cost offline Douyin creator data & spoken-transcript extractor (DTK + FunASR ONNX).
 - [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) — One-click Douyin account diagnosis.
 - **[CutDirector](https://github.com/Fangx-AI/cut-director)** (★184) — One-click motion graphics for talking-head videos. (`npx -y skills add Fangx-AI/cut-director -g --all`)
+- **[Douyin_TikTok_Download_API](https://github.com/Evil0ctal/Douyin_TikTok_Download_API)** (Curated OSS) — One-click Douyin video scraping & offline transcription.
+- **[water-koubo](https://github.com/waterbrojx/water-koubo)** (Curated OSS) — One-click viral Douyin talking-head script remixing. (`npx -y skills add waterbrojx/water-koubo -g --all`)
 - **[MOYA Video Cover Studio (`video-cover-studio`)](https://github.com/Fangx-AI/video-cover-studio)** — 5,000+ crawled viral cover references & AI Xiaohongshu cover design Skill.
 
 ## 2. GEO & AI Search Acquisition
