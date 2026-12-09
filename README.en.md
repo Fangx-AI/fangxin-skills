@@ -20,6 +20,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 
 - [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) — One-click Douyin account diagnosis.
 - **[CutDirector](https://github.com/Fangx-AI/cut-director)** (★184) — One-click motion graphics for talking-head videos. (`npx -y skills add Fangx-AI/cut-director -g --all`)
+- **[MOYA Video Cover Studio (`video-cover-studio`)](https://github.com/Fangx-AI/video-cover-studio)** — 5,000+ crawled viral cover references & AI Xiaohongshu cover design Skill.
 
 ## 2. GEO & AI Search Acquisition
 
