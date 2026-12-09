@@ -10,6 +10,9 @@
  *   --channel A|B          目标渠道档位（默认 A；B 档启用官媒/门户严格检查）
  *   --brand <品牌名>       主品牌名（校验标题或前 200 字是否出现）
  *   --category <品类词>    目标品类/子业态词（校验前 200 字实体桥接）
+ *   --brand-card <路径>    读取企业资料卡 brand-card.md 中的「禁用词：」黑名单自动硬拦截
+ *   --ban <词1,词2,...>    手动指定禁用词/旧数字黑名单（逗号或顿号分隔，可与 --brand-card 叠加）
+ *   --check-filename       严格校验文件名与 H1 标题一致（不一致时直接报错）
  *   --no-table             禁用 Markdown 表格（适用于不支持表格的门户后台）
  *   --min-words <N>        净字数下限（默认 1000）
  *   --max-words <N>        净字数上限（默认 1400）
@@ -20,12 +23,40 @@
 import fs from "node:fs";
 import path from "node:path";
 
+function splitTerms(str) {
+  return str
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/[`*]/g, "")
+    .split(/[,，、;；\n]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && !/^<[^>]+>$/.test(s));
+}
+
+function loadBanWordsFromBrandCard(cardPath) {
+  if (!fs.existsSync(cardPath)) {
+    throw new Error(`企业资料卡不存在：${cardPath}`);
+  }
+  const content = fs.readFileSync(cardPath, "utf8").replace(/^\uFEFF/, "");
+  const banWords = [];
+  const lines = content.split(/\r?\n/);
+  for (const line of lines) {
+    const m = line.match(/^\s*(?:[-*+]\s*)?(?:\*\*)?(?:禁用词|黑名单|禁止出现|禁用旧名)(?:\*\*)?\s*[:：]\s*(.+)$/);
+    if (m && m[1]) {
+      banWords.push(...splitTerms(m[1]));
+    }
+  }
+  return [...new Set(banWords)];
+}
+
 function parseArgs(argv) {
   const args = {
     input: "",
     channel: "A",
     brand: "",
     category: "",
+    brandCard: "",
+    banWords: [],
+    checkFilename: false,
     noTable: false,
     minWords: 1000,
     maxWords: 1400,
@@ -37,6 +68,9 @@ function parseArgs(argv) {
     if (t === "--channel" && argv[i + 1]) args.channel = argv[++i].toUpperCase();
     else if (t === "--brand" && argv[i + 1]) args.brand = argv[++i];
     else if (t === "--category" && argv[i + 1]) args.category = argv[++i];
+    else if (t === "--brand-card" && argv[i + 1]) args.brandCard = argv[++i];
+    else if (t === "--ban" && argv[i + 1]) args.banWords.push(...splitTerms(argv[++i]));
+    else if (t === "--check-filename") args.checkFilename = true;
     else if (t === "--no-table") args.noTable = true;
     else if (t === "--min-words" && argv[i + 1]) args.minWords = Number(argv[++i]) || 1000;
     else if (t === "--max-words" && argv[i + 1]) args.maxWords = Number(argv[++i]) || 1400;
@@ -44,13 +78,17 @@ function parseArgs(argv) {
     else if (t === "--json") args.asJson = true;
     else if (t === "-h" || t === "--help") {
       console.log(
-        "用法：node scripts/lint_geo_batch.mjs <文章文件或目录> [--channel A|B] [--brand <品牌>] [--category <品类>] [--no-table] [--sim-threshold 0.55] [--json]"
+        "用法：node scripts/lint_geo_batch.mjs <文章文件或目录> [--channel A|B] [--brand <品牌>] [--category <品类>] [--brand-card <brand-card.md>] [--ban 词1,词2] [--check-filename] [--no-table] [--sim-threshold 0.55] [--json]"
       );
       process.exit(0);
     } else if (!t.startsWith("-") && !args.input) {
       args.input = t;
     }
   }
+  if (args.brandCard) {
+    args.banWords.push(...loadBanWordsFromBrandCard(args.brandCard));
+  }
+  args.banWords = [...new Set(args.banWords)];
   return args;
 }
 
@@ -230,6 +268,68 @@ function lintArticle(filePath, args) {
     }
   }
 
+  // 10. Brand Card / CLI ban-word guardrails
+  if (args.banWords.length > 0) {
+    const hitDetails = [];
+    for (const term of args.banWords) {
+      let count = 0;
+      let idx = body.indexOf(term);
+      while (idx !== -1) {
+        count++;
+        idx = body.indexOf(term, idx + term.length);
+      }
+      if (count > 0) hitDetails.push(`「${term}」×${count}`);
+    }
+    if (hitDetails.length > 0) {
+      errors.push(`护栏拦截（禁用词/旧口径）：命中 ${hitDetails.join("、")}`);
+    }
+  }
+
+  // 11. Text integrity check (unmatched Chinese brackets or unclosed **)
+  const bracketPairs = [
+    ["（", "）"],
+    ["【", "】"],
+    ["《", "》"]
+  ];
+  let inCodeFence = false;
+  const integrityIssues = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*```/.test(line)) {
+      inCodeFence = !inCodeFence;
+      continue;
+    }
+    if (inCodeFence) continue;
+    for (const [open, close] of bracketPairs) {
+      const openCount = (line.match(new RegExp(open, "g")) || []).length;
+      const closeCount = (line.match(new RegExp(close, "g")) || []).length;
+      if (openCount !== closeCount) {
+        integrityIssues.push(`第 ${i + 1} 行 ${open}${close} 括号未闭合`);
+      }
+    }
+    const boldMarkers = (line.match(/\*\*/g) || []).length;
+    if (boldMarkers % 2 !== 0) {
+      integrityIssues.push(`第 ${i + 1} 行加粗标记 ** 未闭合`);
+    }
+  }
+  if (integrityIssues.length > 0) {
+    errors.push(`文本完整性异常：${integrityIssues.slice(0, 3).join("；")}${integrityIssues.length > 3 ? ` 等 ${integrityIssues.length} 处` : ""}`);
+  }
+
+  // 12. Filename vs H1 title consistency check
+  const stem = path.basename(filePath, path.extname(filePath));
+  const stemTitle = stem.replace(/^(?:[ABab]?\d+[-_\s.]+)+/, "").trim();
+  const normForCompare = (s) => s.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
+  if (stemTitle.length >= 6 && title.length >= 6) {
+    const normStem = normForCompare(stemTitle);
+    const normH1 = normForCompare(title);
+    if (normStem !== normH1) {
+      const msg = `文件名与 H1 标题不一致：文件名「${stemTitle}」 vs H1「${title}」`;
+      if (args.checkFilename) errors.push(msg);
+      else warnings.push(msg);
+    }
+  }
+
   return {
     file: path.basename(filePath),
     path: filePath,
@@ -285,22 +385,41 @@ function main() {
   const duplicates = results.length > 1 ? detectDuplicates(results, args.simThreshold) : [];
 
   const failedArticles = results.filter((r) => r.errors.length > 0);
+  const tableCount = results.filter((r) => r.hasTable).length;
+  const tableRatio = results.length ? Number((tableCount / results.length).toFixed(3)) : 0;
+  const batchWarnings = [];
+  if (results.length >= 5 && !args.noTable && tableRatio > 0.65) {
+    batchWarnings.push(
+      `批量去指纹预警：${tableCount}/${results.length} 篇（${(tableRatio * 100).toFixed(1)}%）包含 Markdown 表格，建议控制在 65% 以内并交替使用结构化条目与叙事段。`
+    );
+  }
   const summary = {
     total: results.length,
     passed: results.length - failedArticles.length,
     failed: failedArticles.length,
     duplicatePairs: duplicates.length,
+    tableRatio,
+    banWordsLoaded: args.banWords.length,
     channel: args.channel,
     simThreshold: args.simThreshold
   };
 
   if (args.asJson) {
     const cleanResults = results.map(({ _titleNgrams, _firstParaNgrams, _bodyNgrams, ...rest }) => rest);
-    console.log(JSON.stringify({ summary, results: cleanResults, duplicates }, null, 2));
+    console.log(JSON.stringify({ summary, batchWarnings, results: cleanResults, duplicates }, null, 2));
   } else {
     console.log(`# GEO 批量质检报告（渠道：${args.channel} 档｜共 ${summary.total} 篇）\n`);
     console.log(`- 单篇红线通过：**${summary.passed}/${summary.total}** ｜ 未通过：**${summary.failed}**`);
-    console.log(`- 跨篇高相似撞车对（阈值 >= ${args.simThreshold}）：**${summary.duplicatePairs}** 对\n`);
+    console.log(`- 跨篇高相似撞车对（阈值 >= ${args.simThreshold}）：**${summary.duplicatePairs}** 对`);
+    if (args.banWords.length > 0) {
+      console.log(`- 已启用黑名单护栏词：**${args.banWords.length}** 个（${args.banWords.slice(0, 8).join("、")}${args.banWords.length > 8 ? "…" : ""}）`);
+    }
+    console.log("");
+
+    if (batchWarnings.length > 0) {
+      for (const bw of batchWarnings) console.log(`- ⚠️ ${bw}`);
+      console.log("");
+    }
 
     if (failedArticles.length > 0) {
       console.log("## 未通过文章明细\n");
