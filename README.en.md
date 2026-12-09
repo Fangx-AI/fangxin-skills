@@ -19,22 +19,22 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 
 ## 1. Media & Content Growth
 
-- [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) (Original) — One-click Douyin account diagnosis.
-- [**`douyin-get`**](skills/douyin-get/SKILL.md) (Original) — One-click offline Douyin data & transcript extractor.
-- **[CutDirector](https://github.com/Fangx-AI/cut-director)** (Original · ★184) — One-click motion graphics for talking-head videos. (`npx -y skills add Fangx-AI/cut-director -g --all`)
-- **[water-koubo](https://github.com/waterbrojx/water-koubo)** (Third-party OSS) — One-click viral Douyin talking-head script remixing. (`npx -y skills add waterbrojx/water-koubo -g --all`)
-- **[weiyu-vibevideo-skills](https://github.com/sakuraoxo-clio/weiyu-vibevideo-skills)** (Third-party OSS) — AI vertical video editing with behind-subject typography & PiP relationship boards. (`npx -y skills add sakuraoxo-clio/weiyu-vibevideo-skills -g --all`)
-- **[Moya Cover](https://github.com/Fangx-AI/video-cover-studio)** (Original) — One-click Xiaohongshu viral cover generator.
+- [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) — One-click Douyin account diagnosis.
+- [**`douyin-get`**](skills/douyin-get/SKILL.md) — One-click offline Douyin data & transcript extractor.
+- **[CutDirector](https://github.com/Fangx-AI/cut-director)** (★184) — One-click motion graphics for talking-head videos. (`npx -y skills add Fangx-AI/cut-director -g --all`)
+- **[water-koubo](https://github.com/waterbrojx/water-koubo)** `by @waterbrojx` — One-click viral Douyin talking-head script remixing. (`npx -y skills add waterbrojx/water-koubo -g --all`)
+- **[weiyu-vibevideo-skills](https://github.com/sakuraoxo-clio/weiyu-vibevideo-skills)** `by @sakuraoxo` — AI vertical video editing with behind-subject typography & PiP relationship boards. (`npx -y skills add sakuraoxo-clio/weiyu-vibevideo-skills -g --all`)
+- **[Moya Cover](https://github.com/Fangx-AI/video-cover-studio)** — One-click Xiaohongshu viral cover generator.
 
 ## 2. GEO & AI Search Acquisition
 
-- [**`geo-doctor`**](skills/geo-doctor/SKILL.md) (Original) — One-click enterprise website GEO audit.
-- [**`geo-article-writer`**](skills/geo-article-writer/SKILL.md) (Original) — One-click high-citation GEO article writer.
-- **[GEO Learning Map](https://github.com/Fangx-AI/geo-learning-map-news)** (Original) — Global AI search & GEO tracker.
+- [**`geo-doctor`**](skills/geo-doctor/SKILL.md) — One-click enterprise website GEO audit.
+- [**`geo-article-writer`**](skills/geo-article-writer/SKILL.md) — One-click high-citation GEO article writer.
+- **[GEO Learning Map](https://github.com/Fangx-AI/geo-learning-map-news)** — Global AI search & GEO tracker.
 
 ## 3. Solo-Founder Resources
 
-- **[better-life](https://github.com/Fangx-AI/better-life)** (Original · ★50+) — 650 practical life & money-saving guides.
+- **[better-life](https://github.com/Fangx-AI/better-life)** (★50+) — 650 practical life & money-saving guides.
 
 ## 4. One-Person Company Journal (224 Entries)
 
