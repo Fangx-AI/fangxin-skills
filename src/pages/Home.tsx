@@ -12,8 +12,6 @@ export function Home() {
 
   return (
     <article className="reading-column" style={{ margin: '40px auto 10px' }}>
-      {/* Visually hidden h1 — present in DOM for SEO / screen readers, but the
-          minimalist hero (photo + caption) carries the visible identity. */}
       <section className="prose-zh" style={{ marginBottom: '32px' }}>
         <h1 style={{ fontSize: 'clamp(1.4rem, 4vw, 2rem)' }}>方鑫三个金｜一人公司纪实</h1>
         <p>方鑫（方鑫三个金）是一人公司实践者与 AI 工具创作者，持续公开记录产品开发、内容创作与 GEO 实践。作品包括 Image2.fun、Cut Director 和 GEO Article Writer。</p>
