@@ -36,6 +36,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 | **[CutDirector](https://github.com/Fangx-AI/cut-director)**（★184） | 一键给口播视频做动效 | `npx -y skills add Fangx-AI/cut-director -g --all` |
 | **[water-koubo](https://github.com/waterbrojx/water-koubo)** `by @waterbrojx` | 一键二创抖音爆款口播文案 | `npx -y skills add waterbrojx/water-koubo -g --all` |
 | **[weiyu-vibevideo-skills](https://github.com/sakuraoxo-clio/weiyu-vibevideo-skills)** `by @sakuraoxo` | AI 剪辑人后大字与圆窗关系图 | `npx -y skills add sakuraoxo-clio/weiyu-vibevideo-skills -g --all` |
+| **[baoyu-post-to-x](https://github.com/JimLiu/baoyu-skills/tree/main/skills/baoyu-post-to-x)** `by @JimLiu` | 一键发布 X 帖子与带图长文 | `npx -y skills add JimLiu/baoyu-skills --skill baoyu-post-to-x -g` |
 | **[墨芽封面](https://github.com/Fangx-AI/video-cover-studio)** | 一键做小红书爆款封面 | [Fangx-AI/video-cover-studio](https://github.com/Fangx-AI/video-cover-studio) |
 
 - **配套实战纪实**：[No.219 抖音推出CLI](docs/2026/day-218.md) · [No.216 如何打造上瘾短视频](docs/2026/day-216.md) · [No.157 搭建自己的自媒体工作台](docs/2026/day-157.md)

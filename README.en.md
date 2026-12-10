@@ -24,6 +24,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 - **[CutDirector](https://github.com/Fangx-AI/cut-director)** (★184) — One-click motion graphics for talking-head videos. (`npx -y skills add Fangx-AI/cut-director -g --all`)
 - **[water-koubo](https://github.com/waterbrojx/water-koubo)** `by @waterbrojx` — One-click viral Douyin talking-head script remixing. (`npx -y skills add waterbrojx/water-koubo -g --all`)
 - **[weiyu-vibevideo-skills](https://github.com/sakuraoxo-clio/weiyu-vibevideo-skills)** `by @sakuraoxo` — AI vertical video editing with behind-subject typography & PiP relationship boards. (`npx -y skills add sakuraoxo-clio/weiyu-vibevideo-skills -g --all`)
+- **[baoyu-post-to-x](https://github.com/JimLiu/baoyu-skills/tree/main/skills/baoyu-post-to-x)** `by @JimLiu` — One-click X posts & illustrated X Articles publishing. (`npx -y skills add JimLiu/baoyu-skills --skill baoyu-post-to-x -g`)
 - **[Moya Cover](https://github.com/Fangx-AI/video-cover-studio)** — One-click Xiaohongshu viral cover generator.
 
 ## 2. GEO & AI Search Acquisition
