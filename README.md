@@ -73,7 +73,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 <a id="fangxin实战答疑群01"></a>
 <a id="fangxin实战答疑群"></a>
 
-## 介绍一下我的答疑社群「FangXin实战答疑群」
+## 介绍一下我的答疑社群
 
 1、有什么问题直接在群里 @我，看到就回。
 
