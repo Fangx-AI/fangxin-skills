@@ -73,11 +73,11 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 
 ## FangXin实战答疑群01
 
-**199 元/人** · 每天分享最新 AI 资讯，我和朋友一起在群里解答自媒体和 AI 实操问题。
+我每天都会在群里发一些最新的 AI 资讯。
 
-比如，做 PPT 该选哪个 Skill？用 AI 改完的口播稿读起来太生硬，怎么调？欢迎带着具体问题来问。
+做自媒体、用 AI 碰到什么问题，直接在群里问就行，我和朋友看到了就回。
 
-**申请入群**：用微信扫描下方二维码添加我（方鑫）为好友，备注「申请加入答疑群」。也可以搜索微信号 `Morigest`。
+**199 元/人**。想进群就扫码加我微信，备注「答疑群」。
 
 <p>
   <img src="assets/fangxin-wechat.jpg" alt="扫码添加方鑫为微信好友，申请加入 FangXin实战答疑群01" width="300" />
