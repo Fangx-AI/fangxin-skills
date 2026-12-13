@@ -4,6 +4,8 @@
 
 Turning AI into real revenue-generating solo-founder workflows: ready-to-install Agent Skills organized by domain + 224 public journal entries from **One-Person Company Journal**.
 
+**[Join FangXin’s WeChat Q&A group (CNY 199 per person)](#fangxin-wechat-qa-group)**
+
 ## Quick Install
 
 ```bash
@@ -41,14 +43,20 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 
 All 224 original Chinese journal entries remain preserved in [`docs/`](docs/) and indexed in [README.md](./README.md#最近更新).
 
-## Community & Licensing
+<a id="community--licensing"></a>
 
-Join the **One-Person Company WeChat Group** (if the 7-day QR has expired, add WeChat `Morigest` with note `GitHub`):
+## FangXin WeChat Q&A Group
+
+**FangXin实战答疑群01 · CNY 199 per person**. We share AI news daily. A friend and I answer questions about creating content and using AI tools, from choosing a Skill for slide decks to making an AI-edited script sound natural.
+
+**To apply**, scan the code below in WeChat or search for `Morigest` to add me (FangXin) as a contact. Include “申请加入答疑群” in your friend request.
 
 <p>
-  <img src="assets/wechat-group-qr.png" alt="One-Person Company WeChat Group QR" width="240" />
+  <img src="assets/fangxin-wechat.jpg" alt="Scan to add FangXin on WeChat and apply to join the Q&A group" width="300" />
 </p>
+
+## Author and Licensing
 
 - **Author**: FangXin (方鑫) · [fxin.cc](https://fxin.cc) · [Image2.fun](https://image2.fun) · [953995271@qq.com](mailto:953995271@qq.com)
 - **Personal & non-commercial workflows**: Free to use.
-- **Commercial use**: Contact the author for written commercial authorization, or unlock commercial usage via the paid community. Sub-skills with explicit open-source licenses (e.g., `skills/geo-doctor/LICENSE`) remain governed by their original license.
+- **Commercial use**: Contact the author for written commercial authorization, or unlock commercial usage via the paid One-Person Company community. Sub-skills with explicit open-source licenses (e.g., `skills/geo-doctor/LICENSE`) remain governed by their original license.
