@@ -33,7 +33,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 | --- | --- | --- |
 | [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) | 一键诊断你的抖音账号 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g` |
 | [**`douyin-get`**](skills/douyin-get/SKILL.md) | 一键扒抖音数据与口播文案 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-get -g` |
-| [**`fx-promo` 方鑫宣传片**](https://github.com/Fangx-AI/fx-promo) | 用 Codex 制作企业、产品和文旅宣传片，含 12 个行业的分镜、29 个案例和可改样片 | `npx -y skills add Fangx-AI/fx-promo --skill fx-promo -a codex -g` |
+| [**`fx-promo` 方鑫宣传片**](https://github.com/Fangx-AI/fx-promo) | [看热门宣传片](https://fangx-ai.github.io/fx-promo/)，选 12 个行业的分镜和制作指令，用 Codex 做自己的宣传片 | `npx -y skills add Fangx-AI/fx-promo --skill fx-promo -a codex -g` |
 | **[CutDirector](https://github.com/Fangx-AI/cut-director)**（★184） | 一键给口播视频做动效 | `npx -y skills add Fangx-AI/cut-director -g --all` |
 | **[water-koubo](https://github.com/waterbrojx/water-koubo)** `by @waterbrojx` | 一键二创抖音爆款口播文案 | `npx -y skills add waterbrojx/water-koubo -g --all` |
 | **[weiyu-vibevideo-skills](https://github.com/sakuraoxo-clio/weiyu-vibevideo-skills)** `by @sakuraoxo` | AI 剪辑人后大字与圆窗关系图 | `npx -y skills add sakuraoxo-clio/weiyu-vibevideo-skills -g --all` |
