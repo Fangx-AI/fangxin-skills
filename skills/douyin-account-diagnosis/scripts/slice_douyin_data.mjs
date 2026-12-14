@@ -77,13 +77,14 @@ function parseTimestamp(value) {
     const num = Number(str);
     return num > 1e12 ? Math.floor(num / 1000) : num;
   }
-  const normalized = str.replace(/\//g, "-");
-  // Treat bare YYYY-MM-DD as Asia/Shanghai noon to avoid timezone date drift
-  if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
-    const parsed = Date.parse(`${normalized}T12:00:00+08:00`);
-    return Number.isNaN(parsed) ? null : Math.floor(parsed / 1000);
-  }
-  const parsed = Date.parse(normalized);
+  // Calendar inputs without an explicit offset use the report's UTC+8 timezone.
+  const parts = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/i.exec(str);
+  if (!parts) return null;
+  const [, year, month, day, hour = "12", minute = "00", second = "00", fraction = "", offset = "+08:00"] = parts;
+  const date = [year, month.padStart(2, "0"), day.padStart(2, "0")].join("-");
+  const midnight = new Date(`${date}T00:00:00Z`);
+  if (!Number.isFinite(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== date || +hour > 23) return null;
+  const parsed = Date.parse(`${date}T${hour.padStart(2, "0")}:${minute}:${second}${fraction}${offset}`);
   return Number.isNaN(parsed) ? null : Math.floor(parsed / 1000);
 }
 
@@ -514,9 +515,11 @@ function buildReport(videos, days, recentCount) {
   const minDate = datedValid.length ? datedValid[0].date : "unknown";
   const maxDate = datedValid.length ? datedValid[datedValid.length - 1].date : "unknown";
   const latestTs = datedValid.length ? datedValid[datedValid.length - 1].create_time : null;
-  const cutoffTs = latestTs ? latestTs - days * 86400 : null;
+  const cutoffTs = latestTs !== null
+    ? Date.parse(`${maxDate}T00:00:00+08:00`) / 1000 - (days - 1) * 86400
+    : null;
 
-  const recentByDays = cutoffTs ? videos.filter((v) => v.create_time !== null && v.create_time >= cutoffTs) : [];
+  const recentByDays = cutoffTs !== null ? videos.filter((v) => v.create_time !== null && v.create_time >= cutoffTs) : [];
   const effectiveRecentCount = Math.min(recentCount, videos.length);
   const recentByCount = datedDesc.slice(0, effectiveRecentCount);
   const earlierByCount = datedDesc.slice(effectiveRecentCount);
@@ -843,7 +846,21 @@ function main() {
     throw new Error(`未从文件解析到任何作品记录：${dataFile}`);
   }
   const transcriptMap = loadTranscriptMap(transcriptsDir);
-  const videos = records.map((r, i) => normalizeRecord(r, transcriptMap, i));
+  const seen = new Map();
+  const videos = [];
+  records.forEach((raw, i) => {
+    const video = normalizeRecord(raw, transcriptMap, i);
+    if (video.id && seen.has(video.id)) {
+      const first = seen.get(video.id);
+      if (JSON.stringify(first.video) !== JSON.stringify(video)) {
+        throw new Error(`作品 ID ${video.id} 在第 ${first.row}、${i + 1} 条记录中数据冲突，请仅保留同一份快照。`);
+      }
+      return;
+    }
+    if (video.id) seen.set(video.id, { video, row: i + 1 });
+    videos.push(video);
+  });
+  if (records.length !== videos.length) console.error(`已合并 ${records.length - videos.length} 条同 ID 重复记录。`);
   const report = buildReport(videos, args.days, args.recentCount);
   if (args.asJson) {
     console.log(JSON.stringify(report, null, 2));

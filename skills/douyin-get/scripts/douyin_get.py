@@ -221,6 +221,24 @@ def pick_media_url(item: dict[str, Any]) -> str:
     return ""
 
 
+class InvalidMetric(ValueError):
+    """A missing counter must never be exported as a measured zero."""
+
+
+def read_counter(item, stats, key, aweme_id):
+    field = key + "_count"
+    for source, name in ((stats, field), (item, key), (item, field)):
+        value = source.get(name)
+        if value is None or (isinstance(value, str) and not value.strip()):
+            continue
+        if type(value) is int and value >= 0:
+            return value
+        if isinstance(value, str) and re.fullmatch(r"[0-9]+", value.strip()):
+            return int(value)
+        raise InvalidMetric(f"作品 {aweme_id} 的 {field} 数值无效")
+    raise InvalidMetric(f"作品 {aweme_id} 缺少 {field}")
+
+
 def normalize_aweme(item: dict[str, Any]) -> dict[str, Any]:
     aweme_id = str(item.get("aweme_id") or item.get("id") or "").strip()
     stats = item.get("statistics") or {}
@@ -236,10 +254,10 @@ def normalize_aweme(item: dict[str, Any]) -> dict[str, Any]:
         "title": title[:120],
         "desc": desc,
         "caption": extract_hashtags(desc),
-        "digg": int(stats.get("digg_count") or item.get("digg") or 0),
-        "collect": int(stats.get("collect_count") or item.get("collect") or 0),
-        "comment": int(stats.get("comment_count") or item.get("comment") or 0),
-        "share": int(stats.get("share_count") or item.get("share") or 0),
+        "digg": read_counter(item, stats, "digg", aweme_id),
+        "collect": read_counter(item, stats, "collect", aweme_id),
+        "comment": read_counter(item, stats, "comment", aweme_id),
+        "share": read_counter(item, stats, "share", aweme_id),
         "url": f"https://www.douyin.com/video/{aweme_id}" if aweme_id else "",
         "_media_url": pick_media_url(item),
         "_text": "",
@@ -296,6 +314,8 @@ def fetch_all_user_posts(dtk_url: str, sec_uid: str, max_pages: int = 80) -> lis
             if more not in (1, "1") or not cursor.isdigit() or cursor in visited:
                 raise IncompleteExport(f"第 {page} 页未确认结束或游标异常", records)
             visited.add(cursor)
+        except InvalidMetric as exc:
+            raise IncompleteExport(f"第 {page} 页{exc}", records) from exc
         except (AttributeError, OSError, ValueError, TypeError, OverflowError) as exc:
             raise IncompleteExport(f"第 {page} 页请求或解析失败（{type(exc).__name__}）", records) from exc
         if page < max_pages:

@@ -38,6 +38,25 @@ class ExportTests(unittest.TestCase):
         sleep.start()
         self.addCleanup(sleep.stop)
 
+    def test_counter_presence_from_response_to_diagnosis(self):
+        for stats in ({}, {**ITEM["statistics"], "collect_count": None},
+                      {**ITEM["statistics"], "share_count": -1},
+                      {**ITEM["statistics"], "digg_count": False}):
+            bad = {**ITEM, "aweme_id": "7000000000000000002", "statistics": stats}
+            self.http_get_json.return_value = page([ITEM, bad])
+            with self.assertRaisesRegex(dg.IncompleteExport, bad["aweme_id"]) as failure:
+                dg.fetch_all_user_posts("http://localhost", "sample")
+            self.assertEqual(len(failure.exception.records), 1)
+            self.assertFalse((self.out / "all-videos.json").exists())
+        zero = {**ITEM, "statistics": {**ITEM["statistics"], "digg_count": 0}, "digg": 345}
+        alias = {**ITEM, "aweme_id": "7000000000000000002", "statistics": {}, "digg": "900",
+                 "comment": 0, "share": 0, "collect": "0"}
+        self.http_get_json.return_value = page([zero, alias])
+        records = dg.fetch_all_user_posts("http://localhost", "sample")
+        dg.export_artifacts(records, [], self.out, "demo", "meta", 0)
+        for path in [self.out / "all-videos.json", next(self.out.glob("*.csv"))]:
+            self.assertEqual(json.loads(self.diagnose(path).stdout)["overall"]["avgDigg"], 450)
+
     def cli(self, *args):
         with patch.object(sys, "argv", ["cli", "--out", str(self.out), *args]):
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):

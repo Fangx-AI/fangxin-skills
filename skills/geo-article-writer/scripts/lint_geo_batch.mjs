@@ -39,11 +39,23 @@ function loadBanWordsFromBrandCard(cardPath) {
   const content = fs.readFileSync(cardPath, "utf8").replace(/^\uFEFF/, "");
   const banWords = [];
   const lines = content.split(/\r?\n/);
-  for (const line of lines) {
-    const m = line.match(/^\s*(?:[-*+]\s*)?(?:\*\*)?(?:禁用词|黑名单|禁止出现|禁用旧名)(?:\*\*)?\s*[:：]\s*(.+)$/);
-    if (m && m[1]) {
-      banWords.push(...splitTerms(m[1]));
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(/^\s*(?:[-*+]\s*)?(?:\*\*)?(?:禁用词|黑名单|禁止出现|禁用旧名)(?:\*\*)?\s*[:：]\s*(.*)$/);
+    if (!match) continue;
+    const values = [match[1]];
+    if (!match[1].replace(/\*/g, "").trim()) {
+      while (i + 1 < lines.length) {
+        const next = lines[i + 1];
+        if (!next.trim()) { i++; continue; }
+        const item = next.match(/^\s*(?:[-*+]|\d+[.)])\s+(.+)$/);
+        if (!item || /^[^：:]+[：:]/.test(item[1])) break;
+        values.push(item[1]);
+        i++;
+      }
     }
+    const terms = splitTerms(values.join("\n"));
+    if (!terms.length) throw new Error("资料卡禁用词为空或未解析，请填写词条或删除空字段。");
+    banWords.push(...terms);
   }
   return [...new Set(banWords)];
 }
@@ -160,7 +172,7 @@ function jaccard(setA, setB) {
 
 function lintArticle(filePath, args) {
   const raw = fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
-  const body = raw.replace(/^---[\s\S]*?---\s*/m, "").trim();
+  const body = raw.replace(/^---[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*\r?(?:\n|$)/, "").trim();
   const lines = body.split(/\r?\n/);
 
   const titleLine = lines.find((l) => /^#\s+/.test(l)) || lines.find((l) => l.trim().length > 0) || "";

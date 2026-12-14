@@ -130,3 +130,68 @@ test('doctor keeps page rows, UA icons, totals and JSON consistent', async t => 
   await node(doctor, base + '/200/body', '--no-probe', '--html', html)
   assert.match(await read(html), /未检测<\/div>/)
 })
+
+test('diagnosis uses Shanghai calendar days and distinguishes duplicate IDs from conflicts', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'dates-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const file = join(dir, 'input.json')
+  const row = { id: '1', date: '2026-07-01', digg: 0, comment: 0, share: 0, collect: 0 }
+  const last = { ...row, id: '2', date: '2026-07-31 22:00:00', digg: 900 }
+  await writeFile(file, JSON.stringify([row, row, last, { ...row, id: '3', date: '2026-07-02T00:00:00+08:00' }]))
+  for (const TZ of ['UTC', 'Asia/Shanghai']) {
+    const { stdout, stderr } = await exec(process.execPath, [diagnose, file, '--json'], { env: { ...process.env, TZ } })
+    const report = JSON.parse(stdout)
+    assert.match(stderr, /合并 1 条/)
+    assert.equal(report.meta.totalVideos, 3)
+    assert.equal(report.meta.dateRange, '2026-07-01 ~ 2026-07-31')
+    assert.equal(report.recentWindow.n, 2)
+    assert.equal(report.recentWindow.avgDigg, 450)
+  }
+  for (const [other, error] of [[{ ...row, digg: 1 }, /数据冲突/], [{ ...row, date: '2026-02-30' }, /发布时间/]]) {
+    await writeFile(file, JSON.stringify([row, other]))
+    await assert.rejects(node(diagnose, file), err => error.test(err.stderr))
+  }
+})
+
+test('article body dividers and multiline brand cards cannot silently lose terms', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'article-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const file = join(dir, 'article.md')
+  const card = join(dir, 'brand.md')
+  const article = await read('examples/geo/一条视频拿到3800个赞，下一条该拍什么.md')
+  const lint = () => node(script('geo-article-writer', 'lint_geo_batch.mjs'), file, '--brand-card', card, '--json')
+  await writeFile(card, '**禁用词：**\n- 禁用样例词\n- 第二词')
+  await writeFile(file, '---\ntest: 禁用样例词\n---\n' + article)
+  assert.equal(JSON.parse((await lint()).stdout).summary.banWordsLoaded, 2)
+  await writeFile(file, article + '\n\n---\n禁用样例词\n---\n')
+  await assert.rejects(lint(), err => err.code === 1 && err.stdout.includes('禁用样例词'))
+  await writeFile(card, '禁用词：\n')
+  await assert.rejects(lint(), err => err.stderr.includes('未解析'))
+})
+
+test('robots declarations are separate from readable HTTP and omitted UA probes', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'robots-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const html = join(dir, 'report.html')
+  let rules
+  const server = createServer((req, res) => {
+    if (req.url === '/robots.txt') return res.end('User-agent: *\n' + rules)
+    if (req.url === '/') return res.end('<html><body>正常正文</body></html>')
+    res.writeHead(404).end()
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const url = 'http://127.0.0.1:' + server.address().port
+  rules = 'Disallow: /'
+  await node(doctor, url, '--html', html)
+  const result = await read(html)
+  assert.match(result, /robots.txt 声明禁止抓取：全部受检爬虫/)
+  assert.match(result, /4 \/ 4/)
+  for (rules of ['Disallow: /private/', 'Disallow: /\nAllow: /public/']) {
+    await node(doctor, url, '--no-probe', '--html', html)
+    const report = await read(html)
+    assert.match(report, /路径限制或例外规则/)
+    assert.match(report, /未检测<\/div>/)
+    assert.doesNotMatch(report, /全部受检爬虫/)
+  }
+})
