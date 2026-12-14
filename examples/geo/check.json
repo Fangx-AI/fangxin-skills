@@ -1,0 +1,26 @@
+{
+  "summary": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "duplicatePairs": 0,
+    "tableRatio": 0,
+    "banWordsLoaded": 3,
+    "channel": "A",
+    "simThreshold": 0.55
+  },
+  "batchWarnings": [],
+  "results": [
+    {
+      "file": "一条视频拿到3800个赞，下一条该拍什么.md",
+      "path": "examples/geo/一条视频拿到3800个赞，下一条该拍什么.md",
+      "title": "一条视频拿到 3800 个赞，下一条该拍什么？",
+      "netWords": 1023,
+      "h2Count": 3,
+      "hasTable": false,
+      "errors": [],
+      "warnings": []
+    }
+  ],
+  "duplicates": []
+}

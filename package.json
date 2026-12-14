@@ -15,6 +15,7 @@
     "content:article": "node add_article.cjs",
     "content:add-slugs": "node scripts/add-journal-slugs.mjs",
     "docs:github": "node scripts/generate-github-docs.mjs",
+    "test:skills": "node --test scripts/skills.test.mjs && python -B scripts/test_douyin.py",
     "test:github-docs": "node scripts/generate-github-docs.test.mjs",
     "test:journal-order": "node scripts/journal-order.test.mjs",
     "test:journal-week-labels": "node scripts/journal-week-labels.test.mjs",
@@ -24,7 +25,7 @@
     "check:postdeploy": "node scripts/post-deploy-check.mjs",
     "deploy": "npm run build && node scripts/deploy.mjs && npm run check:postdeploy",
     "prebuild": "npm run optimize:images && npm run build:journal-index && npm run sitemap:generate",
-    "check:release": "npm run validate:content && npm run test:github-docs && npm run optimize:images && npm run build:journal-index && npm run test:journal-order && npm run test:journal-week-labels && npm run test:journal-dates && npm run lint && npm run typecheck && npm run build",
+    "check:release": "npm run test:skills && npm run validate:content && npm run test:github-docs && npm run optimize:images && npm run build:journal-index && npm run test:journal-order && npm run test:journal-week-labels && npm run test:journal-dates && npm run lint && npm run typecheck && npm run build",
     "preview": "vite preview",
     "test:geo": "node scripts/geo-output.test.mjs"
   },

@@ -4,6 +4,7 @@ douyin-get: 0 API 费，串联本地 Douyin_TikTok_Download_API (DTK) + FunASR O
 一键获取抖音博主全量作品数据表与离线带标点口播逐字稿（转完即删临时视频，支持断点续传）。
 
 用法：
+  python douyin_get.py --demo --out demo-export
   python douyin_get.py --check-env [--dtk-url http://127.0.0.1:80] [--model-dir ./funasr-onnx]
   python douyin_get.py "<抖音主页/视频链接或分享文案或sec_uid>" [--mode meta|top|all] [--top 10] [--out ./export]
 """
@@ -21,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -70,25 +72,23 @@ def download_file(url: str, dest: Path, timeout: int = 120) -> None:
         shutil.copyfileobj(resp, f)
 
 
-def check_env(dtk_url: str, model_dir: str) -> int:
+def check_env(dtk_url: str, model_dir: str, mode: str = "top") -> int:
     print("=== douyin-get 环境自检 ===")
     ok_all = True
 
     # 1. DTK
-    dtk_ok = False
-    for probe in (f"{dtk_url}/docs", f"{dtk_url}/"):
-        try:
-            req = urllib.request.Request(probe, method="GET")
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                if resp.status < 500:
-                    dtk_ok = True
-                    break
-        except Exception:
-            continue
-    print(f"[{'OK' if dtk_ok else 'MISSING'}] 本地 DTK 服务：{dtk_url}")
+    try:
+        paths = http_get_json(f"{dtk_url}/openapi.json", timeout=5)["paths"]
+        required = ("/fetch_user_post_videos", "/fetch_one_video", "/get_sec_user_id")
+        dtk_ok = all(f"/api/douyin/web{route}" in paths for route in required)
+    except (OSError, ValueError, KeyError, TypeError):
+        dtk_ok = False
+    print(f"[{'OK' if dtk_ok else 'MISSING'}] 本地 DTK 服务及 V4 接口")
     if not dtk_ok:
+        print("  -> 请检查 DTK 地址、/openapi.json 和 V4 接口，参见 references/setup-guide.md。")
         ok_all = False
-        print("  -> 请先启动 Douyin_TikTok_Download_API，或通过 --dtk-url / DTK_BASE_URL 指定端口。")
+    if mode == "meta":
+        return 0 if ok_all else 1
 
     # 2. FFmpeg
     ffmpeg_path = shutil.which("ffmpeg")
@@ -108,9 +108,13 @@ def check_env(dtk_url: str, model_dir: str) -> int:
 
     # 4. ONNX models
     mroot = Path(model_dir)
-    asr_ok = (mroot / "asr").is_dir()
-    vad_ok = (mroot / "vad").is_dir()
-    punc_ok = (mroot / "punc").is_dir()
+
+    def has_model(folder: str) -> bool:
+        return any((mroot / folder).glob("*.onnx"))
+
+    asr_ok = has_model("asr")
+    vad_ok = has_model("vad")
+    punc_ok = has_model("punc")
     models_ok = asr_ok and vad_ok and punc_ok
     print(
         f"[{'OK' if models_ok else 'MISSING'}] FunASR ONNX 模型目录：{mroot} "
@@ -123,20 +127,67 @@ def check_env(dtk_url: str, model_dir: str) -> int:
     return 0 if ok_all else 1
 
 
+def classify_url(url: str) -> tuple[str, str]:
+    parsed = urllib.parse.urlsplit(url)
+    host = parsed.hostname or ""
+    if (parsed.scheme not in {"http", "https"} or parsed.username is not None
+            or parsed.port not in (None, 80, 443)
+            or host not in {"douyin.com", "www.douyin.com", "v.douyin.com",
+                            "m.douyin.com", "www.iesdouyin.com", "iesdouyin.com"}):
+        raise ValueError("请提供抖音作品或主页链接。")
+    if host == "v.douyin.com":
+        return "short_url", url
+    match = re.search(r"/(?:video|note)/(\d{15,22})(?:/|$)", parsed.path)
+    if match:
+        return "video_id", match.group(1)
+    query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+    if "modal_id" in query:
+        values = query["modal_id"]
+        if len(values) == 1 and re.fullmatch(r"[0-9]{15,22}", values[0]):
+            return "video_id", values[0]
+        raise ValueError("作品编号无效，请提供完整的作品链接。")
+    if re.search(r"/user/[^/]+", parsed.path):
+        return "profile_url", url
+    raise ValueError("无法区分作品和主页，请复制完整的作品或主页链接。")
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def expand_short_url(url: str) -> tuple[str, str]:
+    # Validate each destination before following another short link.
+    opener = urllib.request.build_opener(NoRedirect)
+    for _ in range(4):
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        try:
+            with opener.open(req, timeout=10):
+                break
+        except urllib.error.HTTPError as exc:
+            with exc:
+                location = exc.headers.get("Location")
+                if exc.code not in {301, 302, 303, 307, 308} or not location:
+                    break
+                url = urllib.parse.urljoin(url, location)
+        kind, value = classify_url(url)
+        if kind != "short_url":
+            return kind, value
+    raise ValueError("无法解析分享短链，请提供完整链接。未尝试抓取账号。")
+
+
 def extract_target(raw_input: str) -> tuple[str, str]:
-    """返回 (kind, value): kind in {'video_url', 'profile_url', 'sec_uid', 'video_id'}"""
     text = raw_input.strip()
     url_match = re.search(r"https?://[^\s]+", text)
     if url_match:
         url = url_match.group(0).rstrip("，。！？,;!)]\"'")
-        if "/video/" in url or "/note/" in url:
-            return ("video_url", url)
-        return ("profile_url", url)
-    if text.startswith("MS4w"):
-        return ("sec_uid", text)
+        kind, value = classify_url(url)
+        return expand_short_url(value) if kind == "short_url" else (kind, value)
+    if re.fullmatch(r"MS4w[\w-]+", text):
+        return "sec_uid", text
     if re.fullmatch(r"\d{15,22}", text):
-        return ("video_id", text)
-    return ("profile_url", text)
+        return "video_id", text
+    raise ValueError("请提供有效的抖音作品、主页链接或 ID。")
 
 
 def format_date_cn(ts: int | None) -> str:
@@ -166,9 +217,8 @@ def pick_media_url(item: dict[str, Any]) -> str:
         urls = block.get("url_list") or []
         if urls:
             return str(urls[0])
-    music = item.get("music") or {}
-    m_urls = (music.get("play_url") or {}).get("url_list") or []
-    return str(m_urls[0]) if m_urls else ""
+    # An attached music track is not the original spoken audio.
+    return ""
 
 
 def normalize_aweme(item: dict[str, Any]) -> dict[str, Any]:
@@ -206,48 +256,60 @@ def resolve_sec_uid(dtk_url: str, url_or_uid: str) -> str:
     res = http_get_json(f"{dtk_url}/api/douyin/web/get_sec_user_id?{q}")
     sec_uid = res.get("data") if isinstance(res.get("data"), str) else (res.get("data") or {}).get("sec_user_id")
     if not sec_uid:
-        raise RuntimeError(f"无法从链接解析 sec_uid（DTK 返回：{json.dumps(res, ensure_ascii=False)[:200]}）")
+        raise RuntimeError("无法从链接解析账号。")
     return str(sec_uid)
+
+
+class IncompleteExport(RuntimeError):
+    def __init__(self, reason: str, records: list[dict[str, Any]]):
+        super().__init__(reason)
+        self.records = records
 
 
 def fetch_all_user_posts(dtk_url: str, sec_uid: str, max_pages: int = 80) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
-    cursor = 0
+    cursor = "0"
+    visited = {cursor}
     for page in range(1, max_pages + 1):
         q = urllib.parse.urlencode({"sec_user_id": sec_uid, "max_cursor": cursor, "count": 20})
-        res = http_get_json(f"{dtk_url}/api/douyin/web/fetch_user_post_videos?{q}")
-        data = res.get("data") or {}
-        aweme_list = data.get("aweme_list") or []
-        if not aweme_list:
-            break
-        for item in aweme_list:
-            rec = normalize_aweme(item)
-            if rec["id"] and rec["id"] not in seen_ids:
-                seen_ids.add(rec["id"])
-                records.append(rec)
-        has_more = data.get("has_more")
-        next_cursor = data.get("max_cursor") or 0
-        print(f"  已拉取第 {page} 页，累计 {len(records)} 条作品...")
-        if not has_more or not next_cursor or next_cursor == cursor:
-            break
-        cursor = next_cursor
-        time.sleep(0.4)
-    return records
+        try:
+            res = http_get_json(f"{dtk_url}/api/douyin/web/fetch_user_post_videos?{q}")
+            data = res.get("data") or {}
+            items = data.get("aweme_list")
+            if res.get("code", 200) != 200 or data.get("status_code", 0) != 0:
+                raise IncompleteExport(f"第 {page} 页接口错误，请检查服务状态或授权", records)
+            more = data.get("has_more")
+            if not isinstance(items, list) or (not items and more not in (0, "0")):
+                raise IncompleteExport(f"第 {page} 页数据缺失", records)
+            for item in items:
+                rec = normalize_aweme(item)
+                if not rec["id"].isdigit():
+                    raise IncompleteExport(f"第 {page} 页作品 ID 缺失", records)
+                if rec["id"] not in seen_ids:
+                    seen_ids.add(rec["id"])
+                    records.append(rec)
+            print(f"  已拉取第 {page} 页，累计 {len(records)} 条作品...")
+            if more in (0, "0"):
+                return records
+            cursor = str(data.get("max_cursor") or 0)
+            if more not in (1, "1") or not cursor.isdigit() or cursor in visited:
+                raise IncompleteExport(f"第 {page} 页未确认结束或游标异常", records)
+            visited.add(cursor)
+        except (AttributeError, OSError, ValueError, TypeError, OverflowError) as exc:
+            raise IncompleteExport(f"第 {page} 页请求或解析失败（{type(exc).__name__}）", records) from exc
+        if page < max_pages:
+            time.sleep(0.4)
+    raise IncompleteExport(f"已达到 {max_pages} 页上限，仍有更多作品", records)
 
 
-def fetch_single_video(dtk_url: str, target_kind: str, target_val: str) -> dict[str, Any]:
-    if target_kind == "video_id":
-        q = urllib.parse.urlencode({"aweme_id": target_val})
-        res = http_get_json(f"{dtk_url}/api/douyin/web/fetch_one_video?{q}")
-        detail = (res.get("data") or {}).get("aweme_detail") or res.get("data") or {}
-    else:
-        q = urllib.parse.urlencode({"url": target_val, "minimal": "false"})
-        res = http_get_json(f"{dtk_url}/api/hybrid/video_data?{q}")
-        detail = res.get("data") or {}
+def fetch_single_video(dtk_url: str, video_id: str) -> dict[str, Any]:
+    q = urllib.parse.urlencode({"aweme_id": video_id})
+    res = http_get_json(f"{dtk_url}/api/douyin/web/fetch_one_video?{q}")
+    detail = (res.get("data") or {}).get("aweme_detail") or res.get("data") or {}
     rec = normalize_aweme(detail)
-    if not rec["id"]:
-        raise RuntimeError(f"未能解析单条视频数据（DTK 返回：{json.dumps(res, ensure_ascii=False)[:200]}）")
+    if rec["id"] != video_id:
+        raise RuntimeError("返回的作品 ID 和请求不一致。")
     return rec
 
 
@@ -307,25 +369,24 @@ def transcribe_records(
     out_dir: Path,
     dtk_url: str,
     model_dir: str,
-) -> tuple[int, int]:
+) -> tuple[int, int, int]:
     t_dir = out_dir / "transcripts"
     t_dir.mkdir(parents=True, exist_ok=True)
     asr_engine: LocalFunASR | None = None
     done_count = 0
     empty_count = 0
+    failed_count = 0
 
     for idx, rec in enumerate(records, start=1):
         vid = rec["id"]
         cache_file = t_dir / f"{vid}.txt"
         if cache_file.is_file():
             cached = cache_file.read_text(encoding="utf-8").strip()
-            rec["_text"] = cached
             if cached and cached != "（无有效口播语音）":
+                rec["_text"] = cached
                 done_count += 1
-            else:
-                empty_count += 1
-            print(f"  [{idx}/{len(records)}] 命中断点缓存：{rec['title'][:28]}")
-            continue
+                print(f"  [{idx}/{len(records)}] 命中断点缓存：{rec['title'][:28]}")
+                continue
 
         if asr_engine is None:
             print("正在加载本地 FunASR ONNX 模型...")
@@ -334,15 +395,14 @@ def transcribe_records(
         media_url = rec.get("_media_url") or ""
         if not media_url and rec["url"]:
             try:
-                refreshed = fetch_single_video(dtk_url, "video_id", vid)
+                refreshed = fetch_single_video(dtk_url, vid)
                 media_url = refreshed.get("_media_url") or ""
             except Exception:
                 media_url = ""
 
         if not media_url:
-            rec["_text"] = "（无有效口播语音）"
-            cache_file.write_text(rec["_text"], encoding="utf-8")
-            empty_count += 1
+            rec["_text"] = ""
+            failed_count += 1
             print(f"  [{idx}/{len(records)}] 无可下载媒体流，跳过：{rec['title'][:28]}")
             continue
 
@@ -362,14 +422,16 @@ def transcribe_records(
                     rec["_text"] = "（无有效口播语音）"
                     empty_count += 1
                     print(f"  [{idx}/{len(records)}] 无有效口播语音：{rec['title'][:28]}")
-                cache_file.write_text(rec["_text"], encoding="utf-8")
+                pending = cache_file.with_suffix(".tmp")
+                pending.write_text(rec["_text"], encoding="utf-8")
+                pending.replace(cache_file)
             except Exception as exc:
                 rec["_text"] = ""
-                empty_count += 1
+                failed_count += 1
                 print(f"  [{idx}/{len(records)}] 转写失败（已清理临时文件）：{rec['title'][:24]} -> {exc}")
             # TemporaryDirectory 退出时自动删除所有临时视频与 wav 文件
 
-    return done_count, empty_count
+    return done_count, empty_count, failed_count
 
 
 def export_artifacts(
@@ -412,8 +474,9 @@ def export_artifacts(
     ]
     for rank, r in enumerate(clean_all, start=1):
         safe_desc = (r["desc"] or r["title"]).replace("|", "\\|").replace("\n", " ")
+        link = f"[打开]({r['url']})" if r["url"] else "模拟"
         md_lines.append(
-            f"| {rank} | {r['date']} | {r['digg']} | {r['collect']} | {r['comment']} | {r['share']} | {safe_desc} | [打开]({r['url']}) |"
+            f"| {rank} | {r['date']} | {r['digg']} | {r['collect']} | {r['comment']} | {r['share']} | {safe_desc} | {link} |"
         )
     p_md.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
     written.append(p_md)
@@ -449,7 +512,7 @@ def export_artifacts(
                 "",
                 "### 口播逐字稿",
                 "",
-                r["_text"] or "（无有效口播语音）",
+                r["_text"] or "（转写失败，请重试）",
                 "",
                 "---",
                 "",
@@ -468,36 +531,65 @@ def main() -> int:
     parser.add_argument("--out", default="", help="输出目录（默认自动按博主名创建）")
     parser.add_argument("--dtk-url", default=DEFAULT_DTK_URL, help="本地 DTK 服务地址（默认 http://127.0.0.1:80）")
     parser.add_argument("--model-dir", default=find_default_model_dir(), help="FunASR ONNX 模型目录（含 asr/vad/punc）")
+    parser.add_argument("--demo", action="store_true", help="用 24 条模拟数据演示导出，不联网、不转写")
     parser.add_argument("--check-env", action="store_true", help="仅运行环境自检")
     args = parser.parse_args()
 
     dtk_url = args.dtk_url.rstrip("/")
+    if args.mode == "top" and args.top < 1:
+        parser.error("--top 需要正整数")
+    if args.demo:
+        if args.target or args.check_env:
+            parser.error("--demo 不能与真实目标或 --check-env 同时使用")
+        folder = Path(args.out or "demo-export")
+        if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
+            parser.error("演示需要一个新的或空的输出目录，以免覆盖已有数据")
+        sample = Path(__file__).resolve().parents[1] / "examples" / "posts.json"
+        records = [normalize_aweme(row) for row in json.loads(sample.read_text(encoding="utf-8"))]
+        for rec in records:
+            rec["url"] = ""
+        export_artifacts(records, [], folder, "模拟账号", "meta", 0)
+        print(f"已导出 {len(records)} 条模拟作品到 {folder}，未联网、未转写。")
+        return 0
     if args.check_env:
-        return check_env(dtk_url, args.model_dir)
+        return check_env(dtk_url, args.model_dir, args.mode)
 
     if not args.target:
         parser.print_help()
         return 1
 
-    kind, val = extract_target(args.target)
     try:
-        if kind in ("video_url", "video_id"):
-            print(f"识别为单条视频：{val}")
-            records = [fetch_single_video(dtk_url, kind, val)]
+        kind, val = extract_target(args.target)
+        if kind == "video_id":
+            print("识别为单条作品。")
+            records = [fetch_single_video(dtk_url, val)]
             label = sanitize_filename(records[0]["author"] or records[0]["id"])
             mode = "all" if args.mode != "meta" else "meta"
         else:
-            print(f"正在解析博主 sec_uid：{val}")
+            print("正在解析博主主页...")
             sec_uid = resolve_sec_uid(dtk_url, val)
-            print(f"开始分页拉取博主全量作品（sec_uid={sec_uid[:20]}...）")
+            print("开始分页拉取公开作品...")
             records = fetch_all_user_posts(dtk_url, sec_uid)
             if not records:
                 print("ERROR：未拉取到任何公开作品（可能为主页私密、Cookie 失效或触发限流）。", file=sys.stderr)
                 return 2
             label = sanitize_filename(records[0]["author"] or sec_uid[:12])
             mode = args.mode
+    except IncompleteExport as exc:
+        print(f"ERROR：{exc}。本次数据不完整，不用于全量诊断。", file=sys.stderr)
+        if exc.records:
+            base = Path(args.out) if args.out else Path.cwd() / f"{sanitize_filename(exc.records[0]['author'] or sec_uid[:12])}-export"
+            partial = base / "partial" / f"partial-{time.time_ns()}.json"
+            partial.parent.mkdir(parents=True, exist_ok=True)
+            rows = [{k: v for k, v in r.items() if not k.startswith("_")} for r in exc.records]
+            partial.write_text(json.dumps({"complete": False, "items": rows}, ensure_ascii=False), encoding="utf-8")
+            print(f"已单独保留 {len(rows)} 条记录：{partial}。之前的完整导出未更新。", file=sys.stderr)
+        return 3
+    except ValueError as exc:
+        print(f"ERROR：{exc}", file=sys.stderr)
+        return 2
     except Exception as exc:
-        print(f"ERROR：调用本地 DTK 失败（{dtk_url}）：{exc}", file=sys.stderr)
+        print(f"ERROR：请求失败（{type(exc).__name__}），短链请改用完整链接。", file=sys.stderr)
         print("提示：请先运行 `python scripts/douyin_get.py --check-env` 排查本地 DTK 服务状态。", file=sys.stderr)
         return 2
 
@@ -510,19 +602,26 @@ def main() -> int:
     elif mode == "all":
         transcribed_target = sorted_records
 
-    done_count, empty_count = (0, 0)
+    done_count, empty_count, failed_count = (0, 0, 0)
     if transcribed_target:
         print(f"开始离线转写 {len(transcribed_target)} 条视频（转完即删临时文件）...")
-        done_count, empty_count = transcribe_records(transcribed_target, out_dir, dtk_url, args.model_dir)
+        try:
+            done_count, empty_count, failed_count = transcribe_records(transcribed_target, out_dir, dtk_url, args.model_dir)
+        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+            print(f"ERROR：转写未完成（{type(exc).__name__}），请检查模型与依赖，或改用 --mode meta。", file=sys.stderr)
+            return 4
 
     written = export_artifacts(records, transcribed_target, out_dir, label, mode, args.top)
     print("\n=== douyin-get 完成 ===")
     print(f"- 作品总数：{len(records)} 条")
     if transcribed_target:
-        print(f"- 转写结果：成功 {done_count} 条 / 无有效口播或跳过 {empty_count} 条（临时视频已全部自动清理）")
+        print(f"- 转写结果：成功 {done_count} 条 / 无有效口播 {empty_count} 条 / 失败 {failed_count} 条（临时视频已全部自动清理）")
     print(f"- 输出目录：{out_dir.resolve()}")
     for p in written:
         print(f"  - {p.name}")
+    if failed_count:
+        print("存在转写失败，重跑可重试失败项。", file=sys.stderr)
+        return 4
     return 0
 
 

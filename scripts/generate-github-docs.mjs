@@ -200,10 +200,10 @@ export function buildReadme(entries, existing = null) {
     ...items.map((entry) => `- ${link(entry)}`), '', '</details>',
   ].join('\n')).join('\n\n')
 
-  if (existing?.startsWith('# fangxin-skills')) {
+  if (existing !== null) {
     const start = existing.indexOf('## 最近更新')
     const end = existing.indexOf('\n---', existing.indexOf('## 全部文章', start))
-    if (start < 0 || end < 0) throw new Error('Cannot locate journal section; refusing to overwrite README')
+    if (start < 0 || existing.indexOf('## 全部文章', start) < 0 || end < 0) throw new Error('Cannot locate journal section; refusing to overwrite README')
     return existing.slice(0, start) + `## 最近更新\n\n${latest}\n\n## 全部文章\n\n${archive}\n` + existing.slice(end)
   }
 

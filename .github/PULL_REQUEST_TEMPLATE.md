@@ -1,11 +1,12 @@
 ## Summary
 
-- 
+- Describe the user-visible change and how you checked it.
 
 ## Type
 
 - [ ] Content correction
 - [ ] Site bug fix
+- [ ] Skill fix or example (include offline reproduction steps)
 - [ ] Documentation
 - [ ] Other
 

@@ -61,9 +61,9 @@ export function Skills({ initialEntries }: { initialEntries?: SkillEntry[] } = {
       <section className="prose-zh" style={{ marginBottom: '40px' }}>
         <h2>选择与安装</h2>
         <p>官网诊断选 GEO Doctor；品牌文章选 GEO Article Writer；抖音数据整理选 douyin-get；账号经营复盘选抖音账号诊断。</p>
-        <p>在支持 Skills 的 Agent 中安装主仓库：</p>
+        <p>下面的命令安装主仓库的 4 个技能。方鑫宣传片和 Cut Director 需从各自仓库单独安装。</p>
         <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>npx -y skills add Fangx-AI/fangxin-skills -g --all</pre>
-        <p>各工具的输入要求、示例、依赖和使用授权见下方官方仓库；本地工具需按其说明完成环境配置。</p>
+        <p>想先试一下？用 GEO Doctor 检查自己的网站，请它生成一份能在浏览器里打开的 HTML 报告。抖音转写需要额外配置，详见各工具说明。</p>
       </section>
       {loading ? (
         <div aria-busy="true" aria-live="polite">

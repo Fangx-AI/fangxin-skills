@@ -32,6 +32,14 @@
     "url": "https://github.com/Fangx-AI/fangxin-skills/tree/main/skills/geo-article-writer"
   },
   {
+    "id": "fx-promo",
+    "name": "方鑫宣传片",
+    "description": "从收录案例中选参考风格，按行业整理分镜和制作指令，用 Codex 制作宣传片。需单独安装。",
+    "category": "视频创作",
+    "status": "public",
+    "url": "https://github.com/Fangx-AI/fx-promo"
+  },
+  {
     "id": "cut-director",
     "name": "Cut Director",
     "description": "为口播、访谈和知识类视频规划视觉节奏、动效、配图与镜头组织。",

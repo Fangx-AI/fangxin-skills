@@ -11,6 +11,10 @@ description: 0 API 费，通过本地开源 Douyin_TikTok_Download_API（DTK）�
 - 数据与媒体流：[Evil0ctal/Douyin_TikTok_Download_API](https://github.com/Evil0ctal/Douyin_TikTok_Download_API)（本地 DTK 服务）
 - 离线语音转文字：[modelscope/FunASR](https://github.com/modelscope/FunASR)（本地 ONNX 模型：VAD + ASR + 标点恢复）
 
+## 离线试用
+
+明确要求演示时，在技能目录运行 `python scripts/douyin_get.py --demo --out demo-export`。仅使用 24 条虚构样本，输出目录须为空，跳过环境自检和网络访问。演示仅覆盖导出与后续诊断，不能据此认定平台抓取或语音模型可用。
+
 ## 核心不变量
 
 1. **先自检环境，再拉取数据。** 执行任何提取前先运行 `--check-env` 确认本地 DTK 服务、FFmpeg 与 FunASR 模型状态；缺哪项直接按 [references/setup-guide.md](references/setup-guide.md) 给出最小安装命令，不盲跑报错。
@@ -29,18 +33,18 @@ description: 0 API 费，通过本地开源 Douyin_TikTok_Download_API（DTK）�
 | **B. 全量数据 + Top N 逐字稿（默认推荐）** | 快速吃透对标博主最爆的 10～30 条口播文案 | `python scripts/douyin_get.py "<链接或sec_uid>" --mode top --top 10 --out "<输出目录>"` |
 | **C. 全量数据 + 全量逐字稿** | 完整归档或准备喂给账号诊断做全量复盘 | `python scripts/douyin_get.py "<链接或sec_uid>" --mode all --out "<输出目录>"` |
 
-- **单条视频转文字**：直接传入单条视频分享链接，脚本自动识别为单条模式，输出带标点口播逐字稿并清理临时视频。
+- **单条视频转文字**：传入完整作品链接、作品 ID 或能解析到作品的短链，脚本进入单条模式，输出带标点口播逐字稿并清理临时视频。
 
 ## 执行流程
 
 ### 第 1 步：识别输入与环境自检
 
-1. 从用户粘贴的任意文本中提取抖音主页 URL、短链（`v.douyin.com`）、单条视频 URL 或 `sec_uid`。
+1. 短链无法确认目的地时停止，请用户给出完整作品或主页链接，不猜测账号。从用户粘贴的任意文本中提取抖音主页 URL、短链（`v.douyin.com`）、单条视频 URL 或 `sec_uid`。
 2. 运行环境自检：
    ```bash
    python scripts/douyin_get.py --check-env
    ```
-   - 若仅执行 `--mode meta`（只拉作品表），只需本地 DTK 服务在线即可，不强制要求 FFmpeg 和 FunASR；
+   - 若仅执行 `--mode meta`（只拉作品表），请用 `--check-env --mode meta` 检查 DTK V4 接口，不强制要求 FFmpeg 和 FunASR；
    - 若执行 `--mode top` / `--mode all` / 单条转文字，需同时就绪 DTK 服务 + FFmpeg + FunASR ONNX 模型目录（通过 `--dtk-url` / `DTK_BASE_URL` 与 `--model-dir` / `FUNASR_MODEL_DIR` 指定）。
    - 环境缺项时，读取 [references/setup-guide.md](references/setup-guide.md)，给出对应缺失项的一步配置命令并停止等待用户就绪。
 
@@ -58,10 +62,13 @@ description: 0 API 费，通过本地开源 Douyin_TikTok_Download_API（DTK）�
 
 完成后向用户汇报：
 1. 导出目录路径与生成的文件清单；
-2. 抓取作品总数、成功转写条数、跳过/无有效口播条数（如纯图文或纯音乐 BGM），并确认临时视频已全部清理；
+2. 抓取作品总数、成功转写条数、失败、无有效口播各自的条数（如纯图文或纯音乐 BGM），并确认临时视频已全部清理；
 3. 若用户提取的是自己或对标账号的 20 条以上作品与逐字稿，末尾顺手提示一句：如需基于这份数据做**真底盘、失血点与商业变现诊断**，可直接把该输出目录交给 `douyin-account-diagnosis`。
 
 ## 停止与降级边界
+
+- 退出码 2 表示输入、服务或数据不可用。退出码 3 表示分页不完整，只在 `partial/` 保存本次已取得的记录，不能把旧文件作为新结果交付。退出码 4 表示转写失败，说明缺失项并用相同输出目录重试。
+- `--mode meta` 仅生成基础表和 `all-videos.json`。每个账号使用独立目录。只有成功抓取全部可见页面才能称为本次完整导出。
 
 - DTK 接口返回空列表、主页为私密账号或触发限流时，立即停止并如实报告接口返回状态，保留已拉取的分片数据，不伪造任何作品或逐字稿。
 - 某条视频无音频流或语音识别结果为空时，记录为「（无有效口播语音）」并继续处理下一条，不中断整批任务。

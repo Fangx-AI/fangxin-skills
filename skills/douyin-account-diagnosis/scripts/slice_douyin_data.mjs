@@ -196,9 +196,12 @@ function resolveInputFiles(inputPath, explicitTranscriptsDir) {
   if (stat.isFile()) {
     return { dataFile: inputPath, transcriptsDir: explicitTranscriptsDir || "" };
   }
+  // A new metadata-only export may coexist with older transcripts.
+  const meta = "all-videos.json";
+  const full = "all-videos-with-text.json";
+  const mtime = (name) => fs.statSync(path.join(inputPath, name), { throwIfNoEntry: false })?.mtimeMs ?? 0;
   const candidates = [
-    "all-videos-with-text.json",
-    "all-videos.json",
+    ...(mtime(meta) > mtime(full) ? [meta, full] : [full, meta]),
     "videos.json",
     "videos.csv"
   ];
@@ -775,10 +778,10 @@ function renderMarkdown(report) {
   lines.push("## 7. 转化承接（CTA）覆盖率与尾句抽样");
   lines.push("");
   lines.push(
-    `- 显式 CTA 覆盖：**${ctaAudit.anyCtaCount}/${ctaAudit.total}**（${pct(ctaAudit.anyCtaCount, ctaAudit.total)}；其中文案含 CTA ${ctaAudit.descCtaCount} 条，口播结尾含 CTA ${ctaAudit.tailCtaCount} 条）`
+    `- CTA 关键词命中（需核对原文）：**${ctaAudit.anyCtaCount}/${ctaAudit.total}**（${pct(ctaAudit.anyCtaCount, ctaAudit.total)}；其中文案命中 ${ctaAudit.descCtaCount} 条，口播结尾命中 ${ctaAudit.tailCtaCount} 条）`
   );
   if (ctaAudit.ctaSamples.length > 0) {
-    lines.push("- 含 CTA 样本：");
+    lines.push("- 疑似 CTA 样本：");
     for (const c of ctaAudit.ctaSamples) {
       lines.push(`  - ${c.date}｜${c.title}（${c.where}）：「${c.snippet}」`);
     }
@@ -805,6 +808,7 @@ function main() {
     records = parseCsv(rawContent);
   } else {
     const parsed = parseJsonPreservingLongIds(rawContent);
+    if (parsed?.complete === false) throw new Error("本次导出不完整，请重新获取全量数据。");
     if (Array.isArray(parsed)) {
       records = parsed;
     } else if (Array.isArray(parsed.videos)) {

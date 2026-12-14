@@ -1,0 +1,37 @@
+name: 技能安装或使用问题
+description: 报告技能发现、安装、脚本运行或输出异常
+title: "[Skill] "
+body:
+  - type: markdown
+    attributes:
+      value: 请先删除账号、Cookie、密钥、客户信息和个人路径。优先用仓库模拟样本复现。
+  - type: dropdown
+    id: skill
+    attributes:
+      label: 受影响的技能
+      options:
+        - 安装或多个技能
+        - douyin-get
+        - douyin-account-diagnosis
+        - geo-doctor
+        - geo-article-writer
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 系统、助手和版本
+      placeholder: Windows 11，Codex，Node 22，Python 3.11
+  - type: textarea
+    id: steps
+    attributes:
+      label: 操作步骤与脱敏输入
+      description: 从哪个目录执行了什么命令？使用了什么示例？
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期结果、实际结果及报错
+    validations:
+      required: true
