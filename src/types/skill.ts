@@ -1,4 +1,4 @@
-export type SkillStatus = 'public' | 'personal' | 'experiment'
+export type SkillStatus = 'public' | 'personal' | 'experiment' | 'unavailable'
 
 export interface SkillEntry {
   id: string

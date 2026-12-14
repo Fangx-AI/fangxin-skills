@@ -5,7 +5,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output" / "fangxin-skills.zip"
-EXTRA = ["LICENSE", "CHANGELOG.md", "docs/skills-guide.md"]
+EXTRA = ["LICENSE", "CHANGELOG.md", "docs/skills-guide.md", "docs/skill-sync.md"]
 
 
 def build():

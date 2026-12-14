@@ -163,7 +163,7 @@ function validateSkills(skills) {
   assert(skills.length > 0, 'skills.json 不能为空')
 
   const ids = new Set()
-  const statuses = new Set(['public', 'personal', 'experiment'])
+  const statuses = new Set(['public', 'personal', 'experiment', 'unavailable'])
   for (const [index, skill] of skills.entries()) {
     const prefix = `skills[${index}]`
     assert(skill && typeof skill === 'object', `${prefix} 必须是对象`)
@@ -173,7 +173,8 @@ function validateSkills(skills) {
     assert(typeof skill.name === 'string' && skill.name.trim().length > 0, `${prefix}.name 必填`)
     assert(typeof skill.description === 'string' && skill.description.trim().length > 0, `${prefix}.description 必填`)
     assert(typeof skill.category === 'string' && skill.category.trim().length > 0, `${prefix}.category 必填`)
-    assert(statuses.has(skill.status), `${prefix}.status 必须是 public、personal 或 experiment`)
+    assert(statuses.has(skill.status), `${prefix}.status 必须是 public、personal、experiment 或 unavailable`)
+    if (skill.status === 'unavailable') assert(!skill.url, prefix + ' 暂不可用时不应提供链接')
     if (skill.url !== undefined) {
       assert(typeof skill.url === 'string', `${prefix}.url 必须是字符串`)
       validateUrlValue(skill.url, `${prefix}.url`)

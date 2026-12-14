@@ -42,7 +42,7 @@
   {
     "id": "cut-director",
     "name": "Cut Director",
-    "description": "为口播、访谈和知识类视频规划视觉节奏、动效、配图与镜头组织。",
+    "description": "剪掉口播停顿、口误和重复片段，配字幕，可选 6 种字幕样式。",
     "category": "视频创作",
     "status": "public",
     "url": "https://github.com/Fangx-AI/cut-director"
@@ -52,24 +52,21 @@
     "name": "Podcast Reader",
     "description": "把播客和长视频整理成带时间戳、可检索、可追问的研究资料包。",
     "category": "研究与阅读",
-    "status": "public",
-    "url": "https://github.com/Fangx-AI/podcast-reader"
+    "status": "unavailable"
   },
   {
     "id": "fxskill",
     "name": "fxskill",
     "description": "面向建站新手的网站顾问，覆盖路线、设计、服务器、合规、SEO 与维护。",
     "category": "网站与产品",
-    "status": "public",
-    "url": "https://github.com/Fangx-AI/fxskill"
+    "status": "unavailable"
   },
   {
     "id": "ghibli-skill",
     "name": "Ghibli Skill",
     "description": "根据文章内容生成连贯的插图方案，包含预览、连续性控制与质量检查。",
     "category": "视觉创作",
-    "status": "public",
-    "url": "https://github.com/Fangx-AI/ghibli-skill"
+    "status": "unavailable"
   },
   {
     "id": "eli5",

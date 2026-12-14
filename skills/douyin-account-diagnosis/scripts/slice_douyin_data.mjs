@@ -97,23 +97,39 @@ function formatDate(ts) {
   return `${y}-${m}-${day}`;
 }
 
-function toNum(v) {
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  if (typeof v === "string") {
-    const s = v.trim().replace(/,/g, "");
-    if (/^[\d.]+万$/i.test(s) || /^[\d.]+w$/i.test(s)) {
-      return Math.round(Number.parseFloat(s) * 10000);
+const metricNames = {
+  digg: ["点赞", "点赞量", "点赞数", "digg", "likes", "digg_count", "like_count"],
+  comment: ["评论", "评论量", "评论数", "comment", "comments", "comment_count"],
+  share: ["转发", "转发量", "转发数", "分享", "分享量", "分享数", "share", "shares", "share_count"],
+  collect: ["收藏", "收藏量", "收藏数", "collect", "collects", "collect_count", "favorite_count"]
+};
+
+function readMetrics(raw, index) {
+  const values = {};
+  const missing = [];
+  for (const [key, names] of Object.entries(metricNames)) {
+    const hit = names.find(name => raw[name] != null && String(raw[name]).trim() !== "");
+    if (!hit) {
+      missing.push(names[0]);
+      continue;
     }
-    const n = Number(s);
-    if (Number.isFinite(n)) return n;
+    const str = String(raw[hit]).trim();
+    const match = /^(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?([万w])?$/i.exec(str);
+    const n = match && Number((match[1] + (match[2] || "")).replaceAll(",", ""));
+    const value = match?.[3] ? Math.round(n * 10000) : n;
+    if (!Number.isSafeInteger(value) || value < 0 || typeof raw[hit] === "object") {
+      throw new Error(`第 ${index + 1} 条记录的「${hit}」数值无效，请检查原始数据。`);
+    }
+    values[key] = value;
   }
-  return 0;
+  if (missing.length) throw new Error(`第 ${index + 1} 条记录缺少互动字段或值：${missing.join("、")}。请检查表头和空值；缺失不能按 0 计。`);
+  return values;
 }
 
 function parseJsonPreservingLongIds(rawContent) {
   // Quote 15-22 digit integer IDs before JSON.parse so JS Number precision never truncates aweme_id
-  const safeContent = rawContent.replace(
-    /("(?:id|aweme_id|video_id)"\s*:\s*)(\d{15,22})(?=\s*[,}\]])/g,
+  const safeContent = rawContent.replace(/^\uFEFF/, "").replace(
+    /("(?:id|aweme_id|video_id|作品ID|视频ID)"\s*:\s*)(\d{15,22})(?=\s*[,}\]])/g,
     '$1"$2"'
   );
   return JSON.parse(safeContent);
@@ -155,9 +171,12 @@ function parseCsv(content) {
     row.push(cell);
     if (row.some((item) => item.trim() !== "")) rows.push(row);
   }
+  if (inQuotes) throw new Error("CSV 存在未闭合的引号。");
   if (rows.length < 2) return [];
   const headers = rows[0].map((h) => h.replace(/^\uFEFF/, "").trim());
-  return rows.slice(1).map((r) => {
+  if (new Set(headers).size !== headers.length) throw new Error("CSV 表头重复，请先合并同名列。");
+  return rows.slice(1).map((r, index) => {
+    if (r.length !== headers.length) throw new Error(`第 ${index + 1} 条记录列数与表头不符。`);
     const obj = {};
     headers.forEach((h, idx) => {
       obj[h] = r[idx] ?? "";
@@ -241,7 +260,8 @@ function extractIdFromUrl(url) {
   return m ? m[1] : "";
 }
 
-function normalizeRecord(raw, transcriptMap) {
+function normalizeRecord(raw, transcriptMap, index) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error(`第 ${index + 1} 条记录格式错误。`);
   let id = String(raw.id ?? raw.aweme_id ?? raw.video_id ?? raw["作品ID"] ?? raw["视频ID"] ?? "").trim();
   const url = String(raw.url ?? raw["链接"] ?? raw["视频链接"] ?? "").trim();
   const urlId = extractIdFromUrl(url);
@@ -254,10 +274,10 @@ function normalizeRecord(raw, transcriptMap) {
   const ts = parseTimestamp(
     raw.create_time ?? raw.publish_time ?? raw.date ?? raw["发布时间"] ?? raw["发布日期"] ?? raw["日期"]
   );
-  const digg = toNum(raw.digg ?? raw.likes ?? raw.digg_count ?? raw["点赞"] ?? raw["点赞量"] ?? raw["点赞数"]);
-  const comment = toNum(raw.comment ?? raw.comments ?? raw.comment_count ?? raw["评论"] ?? raw["评论量"] ?? raw["评论数"]);
-  const share = toNum(raw.share ?? raw.shares ?? raw.share_count ?? raw["转发"] ?? raw["转发量"] ?? raw["转发数"] ?? raw["分享"] ?? raw["分享量"] ?? raw["分享数"]);
-  const collect = toNum(raw.collect ?? raw.collects ?? raw.collect_count ?? raw["收藏"] ?? raw["收藏量"] ?? raw["收藏数"]);
+  const { digg, comment, share, collect } = readMetrics(raw, index);
+  if (!ts || !Number.isFinite(new Date(ts * 1000).getTime())) {
+    throw new Error(`第 ${index + 1} 条记录缺少有效发布时间，请检查日期列。`);
+  }
   let rawText = String(
     raw._text ?? raw.transcript ?? raw.text ?? raw["逐字稿"] ?? raw["口播文案"] ?? raw["口播逐字稿"] ?? ""
   );
@@ -823,7 +843,7 @@ function main() {
     throw new Error(`未从文件解析到任何作品记录：${dataFile}`);
   }
   const transcriptMap = loadTranscriptMap(transcriptsDir);
-  const videos = records.map((r) => normalizeRecord(r, transcriptMap));
+  const videos = records.map((r, i) => normalizeRecord(r, transcriptMap, i));
   const report = buildReport(videos, args.days, args.recentCount);
   if (args.asJson) {
     console.log(JSON.stringify(report, null, 2));

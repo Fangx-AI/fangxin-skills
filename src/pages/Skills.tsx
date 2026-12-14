@@ -10,9 +10,10 @@ const STATUS_LABELS: Record<SkillStatus, string> = {
   public: '公开',
   personal: '自用',
   experiment: '实验中',
+  unavailable: '暂未开放下载',
 }
 
-const STATUS_ORDER: SkillStatus[] = ['public', 'experiment', 'personal']
+const STATUS_ORDER: SkillStatus[] = ['public', 'experiment', 'personal', 'unavailable']
 
 export function Skills({ initialEntries }: { initialEntries?: SkillEntry[] } = {}) {
   const [entries, setEntries] = useState<SkillEntry[]>(initialEntries ?? [])
