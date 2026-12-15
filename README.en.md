@@ -2,7 +2,7 @@
 
 [中文](./README.md) | English
 
-Turning AI into real revenue-generating solo-founder workflows: ready-to-install Agent Skills organized by domain + 224 public journal entries from **One-Person Company Journal**.
+Turning AI into real revenue-generating solo-founder workflows: ready-to-install Agent Skills organized by domain + 229 public journal entries from **One-Person Company Journal**.
 
 **[Join FangXin’s WeChat Q&A group (CNY 199 per person)](#fangxin-wechat-qa-group)**
 
@@ -40,9 +40,9 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 
 - **[better-life](https://github.com/Fangx-AI/better-life)** (★50+) — 650 practical life & money-saving guides.
 
-## 4. One-Person Company Journal (224 Entries)
+## 4. One-Person Company Journal (229 Entries)
 
-All 224 original Chinese journal entries remain preserved in [`docs/`](docs/) and indexed in [README.md](./README.md#最近更新).
+All 229 original Chinese journal entries remain preserved in [`docs/`](docs/) and indexed in [README.md](./README.md#最近更新).
 
 <a id="community--licensing"></a>
 
