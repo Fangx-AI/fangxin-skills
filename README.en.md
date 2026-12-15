@@ -24,7 +24,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 - [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) — One-click Douyin account diagnosis.
 - [**`douyin-get`**](skills/douyin-get/SKILL.md) — One-click offline Douyin data & transcript extractor.
 - [**`fx-promo`**](https://github.com/Fangx-AI/fx-promo) helps you make editable promotional videos with Codex. [Watch popular Astra promos](https://fangx-ai.github.io/fx-promo/) and adapt the prompts with 12 industry guides. (`npx -y skills add Fangx-AI/fx-promo --skill fx-promo -a codex -g`)
-- **[CutDirector](https://github.com/Fangx-AI/cut-director)** (★184) — One-click motion graphics for talking-head videos. (`npx -y skills add Fangx-AI/cut-director -g --all`)
+- **[Fangxin Cut Skill](https://github.com/Fangx-AI/fangxin-cut-skill)** — Split recordings, choose takes, edit screencasts, caption videos and compare covers. (`npx skills add Fangx-AI/fangxin-cut-skill --skill fangxin-cut`)
 - **[water-koubo](https://github.com/waterbrojx/water-koubo)** `by @waterbrojx` — One-click viral Douyin talking-head script remixing. (`npx -y skills add waterbrojx/water-koubo -g --all`)
 - **[weiyu-vibevideo-skills](https://github.com/sakuraoxo-clio/weiyu-vibevideo-skills)** `by @sakuraoxo` — AI vertical video editing with behind-subject typography & PiP relationship boards. (`npx -y skills add sakuraoxo-clio/weiyu-vibevideo-skills -g --all`)
 - **[baoyu-post-to-x](https://github.com/JimLiu/baoyu-skills/tree/main/skills/baoyu-post-to-x)** `by @JimLiu` — One-click X posts & illustrated X Articles publishing. (`npx -y skills add JimLiu/baoyu-skills --skill baoyu-post-to-x -g`)
