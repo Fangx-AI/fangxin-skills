@@ -179,7 +179,8 @@ def expand_short_url(url: str) -> tuple[str, str]:
 
 def extract_target(raw_input: str) -> tuple[str, str]:
     text = raw_input.strip()
-    url_match = re.search(r"https?://[^\s]+", text)
+    # Douyin share URLs are ASCII, often immediately followed by Chinese copy.
+    url_match = re.search(r"https?://[!-~]+", text)
     if url_match:
         url = url_match.group(0).rstrip("，。！？,;!)]\"'")
         kind, value = classify_url(url)
@@ -191,10 +192,8 @@ def extract_target(raw_input: str) -> tuple[str, str]:
     raise ValueError("请提供有效的抖音作品、主页链接或 ID。")
 
 
-def format_date_cn(ts: int | None) -> str:
-    if not ts:
-        return "unknown"
-    return dt.datetime.fromtimestamp(int(ts), tz=TZ_CN).strftime("%Y-%m-%d")
+def format_date_cn(ts: int) -> str:
+    return dt.datetime.fromtimestamp(ts, tz=TZ_CN).strftime("%Y-%m-%d")
 
 
 def extract_hashtags(text: str) -> str:
@@ -222,7 +221,11 @@ def pick_media_url(item: dict[str, Any]) -> str:
     return ""
 
 
-class InvalidMetric(ValueError):
+class InvalidPost(ValueError):
+    """An invalid post prevents publishing a complete snapshot."""
+
+
+class InvalidMetric(InvalidPost):
     """A missing counter must never be exported as a measured zero."""
 
 
@@ -245,7 +248,12 @@ def normalize_aweme(item: dict[str, Any]) -> dict[str, Any]:
     stats = item.get("statistics") or {}
     desc = str(item.get("desc") or "").strip()
     title = re.sub(r"#[^\s#]+", "", desc).strip() or desc or "(无标题)"
-    create_time = int(item.get("create_time") or 0)
+    # DTK provides Unix seconds. Do not coerce fractions, booleans or milliseconds.
+    create_time = item.get("create_time")
+    if isinstance(create_time, str) and re.fullmatch(r"[1-9][0-9]{9}", create_time.strip()):
+        create_time = int(create_time)
+    if type(create_time) is not int or not 10**9 <= create_time < 10**10:
+        raise InvalidPost(f"作品 {aweme_id} 的 create_time 缺失或无效，需要 10 位秒级时间戳")
     author_name = str((item.get("author") or {}).get("nickname") or "").strip()
     return {
         "id": aweme_id,
@@ -315,7 +323,7 @@ def fetch_all_user_posts(dtk_url: str, sec_uid: str, max_pages: int = 80) -> lis
             if more not in (1, "1") or not cursor.isdigit() or cursor in visited:
                 raise IncompleteExport(f"第 {page} 页未确认结束或游标异常", records)
             visited.add(cursor)
-        except InvalidMetric as exc:
+        except InvalidPost as exc:
             raise IncompleteExport(f"第 {page} 页{exc}", records) from exc
         except (AttributeError, OSError, ValueError, TypeError, OverflowError) as exc:
             raise IncompleteExport(f"第 {page} 页请求或解析失败（{type(exc).__name__}）", records) from exc
@@ -473,6 +481,15 @@ def export_artifacts(
     sorted_all = sorted(all_records, key=lambda r: r["digg"], reverse=True)
     clean_all = [{k: v for k, v in r.items() if k != "_media_url"} for r in sorted_all]
 
+    p_full_json = out_dir / "all-videos-with-text.json"
+    if mode == "meta" and p_full_json.is_file():
+        # Reserve a unique directory so repeated runs cannot overwrite older snapshots.
+        archive = out_dir / "archive"
+        archive.mkdir(exist_ok=True)
+        snapshot = Path(tempfile.mkdtemp(prefix="snapshot-", dir=archive)) / p_full_json.name
+        p_full_json.rename(snapshot)
+        print(f"上次含逐字稿的 JSON 已归档到 {snapshot}")
+
     # 1. all-videos.json (直连 douyin-account-diagnosis)
     p_json = out_dir / "all-videos.json"
     p_json.write_text(
@@ -507,8 +524,7 @@ def export_artifacts(
     written.append(p_md)
 
     # 3. 含逐字稿产物（mode != meta）
-    if transcribed_records:
-        p_full_json = out_dir / "all-videos-with-text.json"
+    if mode != "meta" and transcribed_records:
         p_full_json.write_text(json.dumps(clean_all, ensure_ascii=False, indent=2), encoding="utf-8")
         written.append(p_full_json)
 
@@ -636,7 +652,11 @@ def main() -> int:
             print(f"ERROR：转写未完成（{type(exc).__name__}），请检查模型与依赖，或改用 --mode meta。", file=sys.stderr)
             return 4
 
-    written = export_artifacts(records, transcribed_target, out_dir, label, mode, args.top)
+    try:
+        written = export_artifacts(records, transcribed_target, out_dir, label, mode, args.top)
+    except OSError as exc:
+        print(f"ERROR：归档或写入导出文件失败，请检查输出目录。{exc}", file=sys.stderr)
+        return 2
     print("\n=== douyin-get 完成 ===")
     print(f"- 作品总数：{len(records)} 条")
     if transcribed_target:
