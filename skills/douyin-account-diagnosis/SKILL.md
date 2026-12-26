@@ -32,6 +32,7 @@ description: 基于抖音历史作品数据与逐字稿，通过「数据交叉�
   ```bash
   node scripts/slice_douyin_data.mjs "<数据目录或JSON/CSV路径>" --days 30 --recent-count 20
   ```
+  报告「最近 N 条作品明细」的 N 与 `--recent-count` 一致，列出该窗口全部条目，不把 24 写成 20 条明细。
 - **兼容入口**：用户提供的 CSV / JSON 作品表 + 逐字稿文件夹或汇总文本，同样可交由 `scripts/slice_douyin_data.mjs` 解析（独立逐字稿目录用 `--transcripts <路径>` 指定）。
 - **只有主页链接、尚无本地数据时**：先给出导出指引（优先引导用 `douyin-open-cli` 导出完整作品与逐字稿），未拿到真实样本前不凭空诊断。
 

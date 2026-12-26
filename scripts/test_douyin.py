@@ -135,7 +135,6 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(self.cli(VIDEO), 4)
         cache = self.out / "transcripts" / f"{VIDEO}.txt"
         self.assertFalse(cache.exists())
-        cache.write_text("（无有效口播语音）", encoding="utf8")
         self.http_get_json.side_effect = None
         self.http_get_json.return_value = {"data": {**ITEM, "video": {"play_addr": {"url_list": ["mock"]}}}}
         self.LocalFunASR.return_value.transcribe_wav.return_value = "一段用于验证转写结果进入下游账号诊断的虚构口播内容。"
@@ -144,6 +143,40 @@ class ExportTests(unittest.TestCase):
         self.download_file.assert_called_once()
         self.assertFalse(self.download_file.call_args.args[1].parent.exists())
         self.assertEqual(json.loads(self.diagnose(self.out).stdout)["meta"]["transcriptCount"], 1)
+
+    def test_empty_speech_placeholder_hits_cache(self):
+        cache_dir = self.out / "transcripts"
+        cache_dir.mkdir()
+        cache = cache_dir / f"{VIDEO}.txt"
+        cache.write_text("（无有效口播语音）", encoding="utf8")
+        self.http_get_json.return_value = {"data": {**ITEM, "video": {"play_addr": {"url_list": ["mock"]}}}}
+        buf = io.StringIO()
+        with patch.object(sys, "argv", ["cli", "--out", str(self.out), VIDEO]):
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(dg.main(), 0)
+        self.download_file.assert_not_called()
+        self.LocalFunASR.assert_not_called()
+        self.assertIn("成功 0 条 / 无有效口播 1 条 / 失败 0 条", buf.getvalue())
+        self.assertEqual(cache.read_text(encoding="utf8"), "（无有效口播语音）")
+
+    def test_cache_write_failure_counts_once_as_failure(self):
+        self.http_get_json.return_value = {"data": {**ITEM, "video": {"play_addr": {"url_list": ["mock"]}}}}
+        self.LocalFunASR.return_value.transcribe_wav.return_value = "一段用于验证转写结果进入下游账号诊断的虚构口播内容。"
+        original = Path.write_text
+
+        def boom(path, *args, **kwargs):
+            if path.suffix == ".tmp" and path.parent.name == "transcripts":
+                raise OSError("disk full")
+            return original(path, *args, **kwargs)
+
+        buf = io.StringIO()
+        with patch.object(Path, "write_text", boom), patch.object(sys, "argv", ["cli", "--out", str(self.out), VIDEO]):
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(dg.main(), 4)
+        text = buf.getvalue()
+        self.assertIn("成功 0 条 / 无有效口播 0 条 / 失败 1 条", text)
+        self.assertNotIn("成功 1 条", text)
+        self.assertFalse((self.out / "transcripts" / f"{VIDEO}.txt").exists())
 
 
 if __name__ == "__main__":

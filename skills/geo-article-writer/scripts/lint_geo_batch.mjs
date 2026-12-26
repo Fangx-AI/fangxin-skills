@@ -122,9 +122,13 @@ function collectMarkdownFiles(target) {
   return files.sort();
 }
 
+function stripYamlFrontmatter(raw) {
+  // Only a leading YAML block is metadata. Body --- dividers must stay in the article.
+  return raw.replace(/^---[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*\r?(?:\n|$)/, "").trim();
+}
+
 function stripMarkdown(md) {
   return md
-    .replace(/^---[\s\S]*?---\s*/m, "")
     .replace(/```[\s\S]*?```/g, "")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
@@ -172,7 +176,7 @@ function jaccard(setA, setB) {
 
 function lintArticle(filePath, args) {
   const raw = fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
-  const body = raw.replace(/^---[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*\r?(?:\n|$)/, "").trim();
+  const body = stripYamlFrontmatter(raw);
   const lines = body.split(/\r?\n/);
 
   const titleLine = lines.find((l) => /^#\s+/.test(l)) || lines.find((l) => l.trim().length > 0) || "";
@@ -254,33 +258,39 @@ function lintArticle(filePath, args) {
     errors.push(`红线 3：出现连续 ${maxBoldRun} 组「**加粗观点**：解释」匀速排比（上限 2 组）`);
   }
 
-  // 7. Redline 5: mechanical summary / FAQ tail
+  // 7. Redline 4: only the documented generic padding examples are machine-checkable
+  const paddingHits = plain.match(/查消防|留备用金|去老店蹲点/g) || [];
+  if (paddingHits.length > 0) {
+    errors.push(`红线 4：出现与当前问题无关的通用凑字数尾巴（${[...new Set(paddingHits)].join("、")}）`);
+  }
+
+  // 8. Redline 5: mechanical summary / FAQ tail
   if (/^\s*\*\*(?:总结|结语|综上)\*\*\s*[:：]/m.test(body) || h2List.some((h) => /^(总结|结语|FAQ|常见问题)$/i.test(h))) {
     errors.push("红线 5：出现机械复述「**总结**：」或模板化「FAQ/常见问题」尾巴");
   }
 
-  // 8. Table check when --no-table
+  // 9. Table check when --no-table
   const hasTable = /^\s*\|.+\|\s*$/m.test(body) && /^\s*\|[\s:|-]+\|\s*$/m.test(body);
   if (args.noTable && hasTable) {
     errors.push("渠道限制：当前已开启 --no-table，但正文中检测到 Markdown 表格");
   }
 
-  // 9. Redline 6: Channel B (official/portal media) strict checks
+  // 10. Redline 6: Channel B (official/portal media) strict checks
   if (args.channel === "B") {
     if (/[？?]/.test(title) || /^(如何|怎么|为什么|哪家|到底)/.test(title)) {
       errors.push(`红线 6（B 档）：标题「${title}」为问句，B 档官媒/门户需使用陈述句新闻观察标题`);
     }
-    const firstPerson = plain.match(/(?<![自你他她它])(我|咱们|老哥|兄弟们|家人们)/g) || [];
+    const firstPerson = plain.match(/本人|我朋友|(?<![自你他她它])(我|咱们|老哥|兄弟们|家人们)/g) || [];
     if (firstPerson.length > 0) {
       errors.push(`红线 6（B 档）：正文出现第一人称/口语词（如「${firstPerson[0]}」等 ${firstPerson.length} 处）`);
     }
-    const promoHits = plain.match(/(加微|私信领|扫码领|评论区扣|割韭菜|避雷|踩坑)/g) || [];
+    const promoHits = plain.match(/(加微|私信领|扫码领|评论区扣|割韭菜|避雷|踩坑|太香了|躺赚|闭眼冲|稳赚不赔|智商税)/g) || [];
     if (promoHits.length > 0) {
-      errors.push(`红线 6（B 档）：正文出现导流或拉踩口语词（${[...new Set(promoHits)].join("、")}）`);
+      errors.push(`红线 6（B 档）：正文出现导流、拉踩或网感口语词（${[...new Set(promoHits)].join("、")}）`);
     }
   }
 
-  // 10. Brand Card / CLI ban-word guardrails
+  // 11. Brand Card / CLI ban-word guardrails
   if (args.banWords.length > 0) {
     const hitDetails = [];
     for (const term of args.banWords) {
@@ -297,7 +307,7 @@ function lintArticle(filePath, args) {
     }
   }
 
-  // 11. Text integrity check (unmatched Chinese brackets or unclosed **)
+  // 12. Text integrity check (unmatched Chinese brackets or unclosed **)
   const bracketPairs = [
     ["（", "）"],
     ["【", "】"],
@@ -328,7 +338,7 @@ function lintArticle(filePath, args) {
     errors.push(`文本完整性异常：${integrityIssues.slice(0, 3).join("；")}${integrityIssues.length > 3 ? ` 等 ${integrityIssues.length} 处` : ""}`);
   }
 
-  // 12. Filename vs H1 title consistency check
+  // 13. Filename vs H1 title consistency check
   const stem = path.basename(filePath, path.extname(filePath));
   const stemTitle = stem.replace(/^(?:[ABab]?\d+[-_\s.]+)+/, "").trim();
   const normForCompare = (s) => s.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
@@ -421,7 +431,7 @@ function main() {
     console.log(JSON.stringify({ summary, batchWarnings, results: cleanResults, duplicates }, null, 2));
   } else {
     console.log(`# GEO 批量质检报告（渠道：${args.channel} 档｜共 ${summary.total} 篇）\n`);
-    console.log(`- 单篇红线通过：**${summary.passed}/${summary.total}** ｜ 未通过：**${summary.failed}**`);
+    console.log(`- 单篇机器可检项通过：**${summary.passed}/${summary.total}** ｜ 未通过：**${summary.failed}**`);
     console.log(`- 跨篇高相似撞车对（阈值 >= ${args.simThreshold}）：**${summary.duplicatePairs}** 对`);
     if (args.banWords.length > 0) {
       console.log(`- 已启用黑名单护栏词：**${args.banWords.length}** 个（${args.banWords.slice(0, 8).join("、")}${args.banWords.length > 8 ? "…" : ""}）`);
@@ -454,7 +464,8 @@ function main() {
     }
 
     if (failedArticles.length === 0 && duplicates.length === 0) {
-      console.log("✅ 全部文章通过 6 条红线硬检与跨篇去重校验。");
+      console.log("✅ 机器可检项已通过（净字数、红线 1–3/5/6 的脚本规则、规范点名的红线 4 示例、护栏与跨篇去重）。");
+      console.log("红线 4 的其它无关尾巴，以及未提供 --brand/--category 时的实体别名桥接，仍须按 SKILL.md 人工复核；脚本通过不等于 6 条红线均已核实。");
     }
   }
 

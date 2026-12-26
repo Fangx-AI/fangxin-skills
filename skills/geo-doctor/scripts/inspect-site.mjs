@@ -4,6 +4,7 @@
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 const VERSION = '3.4.0';
 const DEFAULT_UA = 'Mozilla/5.0 (compatible; GeoDoctor/3.4; +https://github.com/Fangx-AI/fangxin-skills/tree/main/skills/geo-doctor)';
@@ -78,6 +79,14 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+function inflateIfGzip(buf) {
+  const bytes = Buffer.from(buf);
+  if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    return gunzipSync(bytes);
+  }
+  return bytes;
+}
+
 function decodeBody(buf, contentType) {
   const bytes = new Uint8Array(buf);
   const ctMatch = String(contentType || '').match(/charset=([^\s;]+)/i);
@@ -129,8 +138,14 @@ async function fetchWithRedirectsOnce(startUrl, maxRedirects = 6, ua = DEFAULT_U
       }
       const contentType = res.headers.get('content-type') || '';
       const xRobotsTag = res.headers.get('x-robots-tag') || '';
-      const buf = await res.arrayBuffer();
+      const rawBuf = await res.arrayBuffer();
       clearTimeout(timer);
+      let buf = rawBuf;
+      try {
+        buf = inflateIfGzip(rawBuf);
+      } catch {
+        buf = rawBuf;
+      }
       const { text: body, charset } = decodeBody(buf, contentType);
       return { ok: true, status, ttfbMs, charset, finalUrl: url, redirects, contentType, xRobotsTag, body };
     } catch (err) {
@@ -518,55 +533,85 @@ function selectKeyUrls(homePage, sitemapUrls, maxPages) {
   return selected;
 }
 
+function parseSitemapLoc(raw) {
+  try {
+    return new URL(raw);
+  } catch {
+    return null;
+  }
+}
+
+function isChildSitemapUrl(raw) {
+  const parsed = parseSitemapLoc(raw);
+  return Boolean(parsed && /\.xml(\.gz)?$/i.test(parsed.pathname));
+}
+
+function collectPageUrls(locs, limit) {
+  const pageUrls = [];
+  for (const raw of locs) {
+    const parsed = parseSitemapLoc(raw);
+    if (!parsed || SKIP_EXT_RE.test(parsed.pathname)) continue;
+    pageUrls.push(raw);
+    if (pageUrls.length >= limit) break;
+  }
+  return pageUrls;
+}
+
 async function fetchSitemapUrls(sitemapTarget) {
-  const sitemapRes = await fetchWithRedirects(sitemapTarget);
-  if (!sitemapRes.ok || sitemapRes.status !== 200 || !/<loc>/i.test(sitemapRes.body)) {
-    return { url: sitemapTarget, found: false, isIndex: false, childSitemaps: [], urlCount: 0, sampleUrls: [] };
-  }
-  const locs = [];
-  for (const m of sitemapRes.body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) {
-    locs.push(decodeEntities(m[1].trim()));
-    if (locs.length >= 60) break;
-  }
-
-  const isIndex = /<sitemapindex\b/i.test(sitemapRes.body) || (locs.length > 0 && locs.every((u) => /\.xml(\.gz)?(\?|$)/i.test(u)));
-  if (!isIndex) {
-    const pageUrls = locs.filter((u) => !SKIP_EXT_RE.test(new URL(u).pathname)).slice(0, 50);
-    return { url: sitemapTarget, found: pageUrls.length > 0, isIndex: false, childSitemaps: [], urlCount: pageUrls.length, sampleUrls: pageUrls.slice(0, 10), allUrls: pageUrls };
-  }
-
-  // Prioritize default/page/Chinese child sitemaps and expand up to 3
-  const childCandidates = locs
-    .filter((u) => /\.xml(\?|$)/i.test(u))
-    .sort((a, b) => {
-      const score = (u) => (/(page|zh|cn|sitemap[-_]?0|sitemap1)/i.test(u) ? 2 : 0) + (/(post|news)/i.test(u) ? 1 : 0);
-      return score(b) - score(a);
-    })
-    .slice(0, 3);
-
-  const expandedUrls = [];
-  await mapLimit(childCandidates, CONCURRENCY, async (childUrl) => {
-    const r = await fetchWithRedirects(childUrl);
-    if (!r.ok || r.status !== 200 || !/<loc>/i.test(r.body)) return;
-    for (const m of r.body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) {
-      const u = decodeEntities(m[1].trim());
-      try {
-        if (!SKIP_EXT_RE.test(new URL(u).pathname)) expandedUrls.push(u);
-      } catch {}
-      if (expandedUrls.length >= 80) break;
+  const empty = { url: sitemapTarget, found: false, isIndex: false, childSitemaps: [], urlCount: 0, sampleUrls: [] };
+  try {
+    const sitemapRes = await fetchWithRedirects(sitemapTarget);
+    if (!sitemapRes.ok || sitemapRes.status !== 200 || !/<loc>/i.test(sitemapRes.body)) {
+      return empty;
     }
-  });
+    const locs = [];
+    for (const m of sitemapRes.body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) {
+      locs.push(decodeEntities(m[1].trim()));
+      if (locs.length >= 60) break;
+    }
 
-  const uniqueUrls = [...new Set(expandedUrls)].slice(0, 50);
-  return {
-    url: sitemapTarget,
-    found: uniqueUrls.length > 0 || childCandidates.length > 0,
-    isIndex: true,
-    childSitemaps: locs.slice(0, 8),
-    urlCount: uniqueUrls.length,
-    sampleUrls: uniqueUrls.slice(0, 10),
-    allUrls: uniqueUrls,
-  };
+    const isIndex = /<sitemapindex\b/i.test(sitemapRes.body) || (locs.length > 0 && locs.every((u) => isChildSitemapUrl(u) || /\.xml(\.gz)?(\?|$)/i.test(u)));
+    if (!isIndex) {
+      const pageUrls = collectPageUrls(locs, 50);
+      return { url: sitemapTarget, found: pageUrls.length > 0, isIndex: false, childSitemaps: [], urlCount: pageUrls.length, sampleUrls: pageUrls.slice(0, 10), allUrls: pageUrls };
+    }
+
+    // Prioritize default/page/Chinese child sitemaps and expand up to 3
+    const childCandidates = locs
+      .filter((u) => isChildSitemapUrl(u))
+      .sort((a, b) => {
+        const score = (u) => (/(page|zh|cn|sitemap[-_]?0|sitemap1)/i.test(u) ? 2 : 0) + (/(post|news)/i.test(u) ? 1 : 0);
+        return score(b) - score(a);
+      })
+      .slice(0, 3);
+
+    const expandedUrls = [];
+    await mapLimit(childCandidates, CONCURRENCY, async (childUrl) => {
+      try {
+        const r = await fetchWithRedirects(childUrl);
+        if (!r.ok || r.status !== 200 || !/<loc>/i.test(r.body)) return;
+        for (const m of r.body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) {
+          const u = decodeEntities(m[1].trim());
+          const parsed = parseSitemapLoc(u);
+          if (parsed && !SKIP_EXT_RE.test(parsed.pathname)) expandedUrls.push(u);
+          if (expandedUrls.length >= 80) break;
+        }
+      } catch {}
+    });
+
+    const uniqueUrls = [...new Set(expandedUrls)].slice(0, 50);
+    return {
+      url: sitemapTarget,
+      found: uniqueUrls.length > 0 || childCandidates.length > 0,
+      isIndex: true,
+      childSitemaps: locs.filter((u) => parseSitemapLoc(u)).slice(0, 8),
+      urlCount: uniqueUrls.length,
+      sampleUrls: uniqueUrls.slice(0, 10),
+      allUrls: uniqueUrls,
+    };
+  } catch {
+    return empty;
+  }
 }
 
 async function run() {
