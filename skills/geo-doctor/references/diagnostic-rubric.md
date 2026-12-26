@@ -10,7 +10,7 @@
   - **国内外市场分流**：面向国内用户的站点优先看 `Baiduspider`、`Bytespider`；面向海外/英文市场优先看 `OAI-SearchBot`、`PerplexityBot`（如海外站主动屏蔽 `Baiduspider`，不判 P0，仅作客观说明）；
   - **区分网络抖动与 WAF 拦截**：若 `networkError: true`（`status: 0` 超时或连接中断），标为「探测网络抖动，建议复测确认」，不直接下 WAF 封禁结论；
 - **响应速度与假 200**：首页或核心页首字节耗时 `ttfbMs > 2500ms` 易触发 AI 联网爬虫超时丢弃 → **P1**；随机不存在路径返回 `200` + HTML（`soft404.detected: true`）易导致爬虫把无效 URL 当重复首页抓取 → **P1**；
-- **索引辅助**：是否缺少 `robots.txt`、`sitemap.xml`（支持 Sitemap Index 展开核验，含 `.xml.gz` 真 gzip 与 HTTP 解压后的 XML；无效 URL 跳过）或核心业务页内链 → **P1**。
+- **索引辅助**：是否缺少 `robots.txt`、`sitemap.xml`（支持 Sitemap Index 展开核验，含 `.xml.gz` 真 gzip 与 HTTP 解压后的 XML；只接受有效 `http/https` URL；无效或相对 URL 跳过并报告抽样数量；单个站点地图读取或解压后超过 2 MiB 则放弃该响应，普通页面不受此限制）或核心业务页内链 → **P1**。
 
 ### 维度 2：实体对齐与消歧完整度（决定 AI 认不认得出你是谁）
 结合 `visibleTextPreview`、`footerTextPreview` 与展开后的 `jsonLd` 做语义核对（不依赖死板正则），检查官网是否说清且跨页一致：
@@ -29,7 +29,7 @@ AI 联网搜索（豆包、DeepSeek、Perplexity、ChatGPT Search）会按标题
 - **结构化数据与进阶入口**：核心页是否配置有效 `JSON-LD`（`Organization`/`Person`/`Product`/`FAQPage` 等）与 `/llms.txt`（SaaS/科技/B2B/Wiki 资料站推荐，传统企业官网列为 P2 可选）。
 
 ### 维度 4：训练爬虫与能力边界
-- **训练爬虫立场不替客户拍板**：`GPTBot`、`ClaudeBot` 等属于**训练爬虫**（`botType: "training"`），被拦截不计入 P0 阻断；若客户未表态，只客观提示可选立场（仅放行搜索/RAG 索引 vs 同时放行训练）；
+- **训练爬虫立场不替客户拍板**：`GPTBot`、`ClaudeBot` 等属于**训练爬虫**（`botType: "training"`），被拦截不计入 P0 阻断，HTML 报告标为 P2 客观说明；若客户未表态，只客观提示可选立场（仅放行搜索/RAG 索引 vs 同时放行训练）。搜索/RAG 爬虫被 `robots.txt` 禁止仍判 P0；
 - **边界声明**：明确告知——修好官网解决的是「官方权威信源能不能被爬虫读懂、切片后能不能被准确引用」，不承诺任何 AI 平台必然推荐；若要提升豆包、DeepSeek、文心、元宝等问答中的品牌出现率，还需同步在外部高权重媒体铺设客观内容。
 
 ---

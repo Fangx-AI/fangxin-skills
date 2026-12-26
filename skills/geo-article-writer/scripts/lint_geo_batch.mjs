@@ -258,11 +258,7 @@ function lintArticle(filePath, args) {
     errors.push(`红线 3：出现连续 ${maxBoldRun} 组「**加粗观点**：解释」匀速排比（上限 2 组）`);
   }
 
-  // 7. Redline 4: only the documented generic padding examples are machine-checkable
-  const paddingHits = plain.match(/查消防|留备用金|去老店蹲点/g) || [];
-  if (paddingHits.length > 0) {
-    errors.push(`红线 4：出现与当前问题无关的通用凑字数尾巴（${[...new Set(paddingHits)].join("、")}）`);
-  }
+  // 7. Redline 4 is semantic and stays a human review item; do not keyword-block industry wording.
 
   // 8. Redline 5: mechanical summary / FAQ tail
   if (/^\s*\*\*(?:总结|结语|综上)\*\*\s*[:：]/m.test(body) || h2List.some((h) => /^(总结|结语|FAQ|常见问题)$/i.test(h))) {
@@ -280,7 +276,16 @@ function lintArticle(filePath, args) {
     if (/[？?]/.test(title) || /^(如何|怎么|为什么|哪家|到底)/.test(title)) {
       errors.push(`红线 6（B 档）：标题「${title}」为问句，B 档官媒/门户需使用陈述句新闻观察标题`);
     }
-    const firstPerson = plain.match(/本人|我朋友|(?<![自你他她它])(我|咱们|老哥|兄弟们|家人们)/g) || [];
+    const firstPerson = [];
+    for (const hit of plain.matchAll(/本人|我朋友|咱们|老哥|兄弟们|家人们|(?<![自你他她它])我/g)) {
+      if (hit[0] === "我") {
+        const next = plain.slice(hit.index + 1, hit.index + 8);
+        // “我省下半年”是地名语境，“我省下了”中的“省”是动词。
+        const saving = /^省(?:了|下(?!半年|一步|一季|一年)(?=了|来|近|约|不少|将近|超过|[零一二两三四五六七八九十百千万数几半多\d])|掉了|去了|出了|钱了)/.test(next);
+        if (/^[国省市县区]/.test(next) && !saving) continue;
+      }
+      firstPerson.push(hit[0]);
+    }
     if (firstPerson.length > 0) {
       errors.push(`红线 6（B 档）：正文出现第一人称/口语词（如「${firstPerson[0]}」等 ${firstPerson.length} 处）`);
     }
@@ -464,8 +469,8 @@ function main() {
     }
 
     if (failedArticles.length === 0 && duplicates.length === 0) {
-      console.log("✅ 机器可检项已通过（净字数、红线 1–3/5/6 的脚本规则、规范点名的红线 4 示例、护栏与跨篇去重）。");
-      console.log("红线 4 的其它无关尾巴，以及未提供 --brand/--category 时的实体别名桥接，仍须按 SKILL.md 人工复核；脚本通过不等于 6 条红线均已核实。");
+      console.log("✅ 机器可检项已通过（净字数、红线 1–3/5/6 的脚本规则、护栏与跨篇去重）。");
+      console.log("红线 4 是否贴题，以及未提供 --brand/--category 时的实体别名桥接，仍须按 SKILL.md 人工复核；脚本通过不等于 6 条红线均已核实。");
     }
   }
 

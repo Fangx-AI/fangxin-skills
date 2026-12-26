@@ -10,6 +10,8 @@ const VERSION = '3.4.0';
 const DEFAULT_UA = 'Mozilla/5.0 (compatible; GeoDoctor/3.4; +https://github.com/Fangx-AI/fangxin-skills/tree/main/skills/geo-doctor)';
 const TIMEOUT_MS = 12000;
 const CONCURRENCY = 3;
+const MAX_SITEMAP_BYTES = 2 * 1024 * 1024;
+const TRAINING_BOTS = new Set(['GPTBot', 'ClaudeBot']);
 
 const UA_PROBES = [
   ['Baiduspider', 'search', 'Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)'],
@@ -79,10 +81,19 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-function inflateIfGzip(buf) {
-  const bytes = Buffer.from(buf);
+async function readResponseBytes(res, sitemap) {
+  // fetch 已对 Content-Encoding 解压，流式限额也覆盖这条路径。
+  if (!res.body) return Buffer.alloc(0);
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of res.body) {
+    size += chunk.byteLength;
+    if (sitemap && size > MAX_SITEMAP_BYTES) throw new Error('sitemap-too-large');
+    chunks.push(chunk);
+  }
+  const bytes = Buffer.concat(chunks, size);
   if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
-    return gunzipSync(bytes);
+    return gunzipSync(bytes, sitemap ? { maxOutputLength: MAX_SITEMAP_BYTES } : undefined);
   }
   return bytes;
 }
@@ -107,7 +118,7 @@ function decodeBody(buf, contentType) {
   }
 }
 
-async function fetchWithRedirectsOnce(startUrl, maxRedirects = 6, ua = DEFAULT_UA) {
+async function fetchWithRedirectsOnce(startUrl, maxRedirects, ua, sitemap) {
   let url = startUrl;
   const redirects = [];
   for (let i = 0; i <= maxRedirects; i++) {
@@ -138,14 +149,8 @@ async function fetchWithRedirectsOnce(startUrl, maxRedirects = 6, ua = DEFAULT_U
       }
       const contentType = res.headers.get('content-type') || '';
       const xRobotsTag = res.headers.get('x-robots-tag') || '';
-      const rawBuf = await res.arrayBuffer();
+      const buf = await readResponseBytes(res, sitemap);
       clearTimeout(timer);
-      let buf = rawBuf;
-      try {
-        buf = inflateIfGzip(rawBuf);
-      } catch {
-        buf = rawBuf;
-      }
       const { text: body, charset } = decodeBody(buf, contentType);
       return { ok: true, status, ttfbMs, charset, finalUrl: url, redirects, contentType, xRobotsTag, body };
     } catch (err) {
@@ -165,11 +170,11 @@ async function fetchWithRedirectsOnce(startUrl, maxRedirects = 6, ua = DEFAULT_U
   return { ok: false, status: 0, ttfbMs: 0, charset: '', finalUrl: url, redirects, error: 'too-many-redirects', body: '' };
 }
 
-async function fetchWithRedirects(startUrl, maxRedirects = 6, ua = DEFAULT_UA, retries = 1) {
-  let res = await fetchWithRedirectsOnce(startUrl, maxRedirects, ua);
+async function fetchWithRedirects(startUrl, maxRedirects = 6, ua = DEFAULT_UA, { retries = 1, sitemap = false } = {}) {
+  let res = await fetchWithRedirectsOnce(startUrl, maxRedirects, ua, sitemap);
   for (let attempt = 0; attempt < retries && !res.ok; attempt++) {
     await sleep(400);
-    res = await fetchWithRedirectsOnce(startUrl, maxRedirects, ua);
+    res = await fetchWithRedirectsOnce(startUrl, maxRedirects, ua, sitemap);
   }
   return res;
 }
@@ -190,13 +195,28 @@ function stripTags(html) {
   return decodeEntities(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
 
+function readHtmlAttr(tag, attr) {
+  for (const m of tag.matchAll(/\s+([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
+    if (m[1].toLowerCase() === attr) return m[2] ?? m[3] ?? m[4] ?? '';
+  }
+  return '';
+}
+
+function extractAllMeta(html, nameOrProp) {
+  const wanted = String(nameOrProp || '').toLowerCase();
+  const values = [];
+  for (const m of String(html || '').matchAll(/<meta\b[^>]*>/gi)) {
+    const tag = m[0];
+    const key = (readHtmlAttr(tag, 'name') || readHtmlAttr(tag, 'property')).toLowerCase();
+    if (key !== wanted) continue;
+    const content = decodeEntities(readHtmlAttr(tag, 'content')).trim();
+    if (content) values.push(content);
+  }
+  return values;
+}
+
 function extractMeta(html, nameOrProp) {
-  const escaped = nameOrProp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp(`<meta[^>]+(?:name|property)=["']${escaped}["'][^>]*>`, 'i');
-  const m = html.match(re);
-  if (!m) return '';
-  const c = m[0].match(/content=["']([^"']*)["']/i);
-  return c ? decodeEntities(c[1]).trim() : '';
+  return extractAllMeta(html, nameOrProp)[0] || '';
 }
 
 function flattenJsonLdItems(parsed) {
@@ -247,11 +267,11 @@ function parseHtmlPage(res) {
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title = titleMatch ? stripTags(titleMatch[1]) : '';
   const metaDescription = extractMeta(html, 'description');
-  const metaRobots = extractMeta(html, 'robots');
+  const metaRobots = extractAllMeta(html, 'robots').join(', ');
   const noindex = /noindex/i.test(metaRobots) || /noindex/i.test(res.xRobotsTag || '');
 
-  const canonMatch = html.match(/<link[^>]+rel=["']canonical["'][^>]*>/i);
-  const canonical = canonMatch ? ((canonMatch[0].match(/href=["']([^"']+)["']/i) || [])[1] || '') : '';
+  const canonicalTag = [...html.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]).find((tag) => readHtmlAttr(tag, 'rel').toLowerCase().split(/\s+/).includes('canonical')) || '';
+  const canonical = canonicalTag ? decodeEntities(readHtmlAttr(canonicalTag, 'href')).trim() : '';
 
   const jsonLd = [];
   const sameAsSet = new Set();
@@ -535,7 +555,10 @@ function selectKeyUrls(homePage, sitemapUrls, maxPages) {
 
 function parseSitemapLoc(raw) {
   try {
-    return new URL(raw);
+    if (!/^https?:\/\/[^\s/]/i.test(raw) || /\s/.test(raw)) return null;
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed;
   } catch {
     return null;
   }
@@ -560,20 +583,28 @@ function collectPageUrls(locs, limit) {
 async function fetchSitemapUrls(sitemapTarget) {
   const empty = { url: sitemapTarget, found: false, isIndex: false, childSitemaps: [], urlCount: 0, sampleUrls: [] };
   try {
-    const sitemapRes = await fetchWithRedirects(sitemapTarget);
+    const sitemapRes = await fetchWithRedirects(sitemapTarget, 6, DEFAULT_UA, { sitemap: true });
     if (!sitemapRes.ok || sitemapRes.status !== 200 || !/<loc>/i.test(sitemapRes.body)) {
       return empty;
     }
+    let invalidLocCount = 0;
+    function* validLocs(xml) {
+      for (const m of xml.matchAll(/<loc>([^<]*)<\/loc>/gi)) {
+        const url = decodeEntities(m[1].trim());
+        if (parseSitemapLoc(url)) yield url;
+        else invalidLocCount++;
+      }
+    }
     const locs = [];
-    for (const m of sitemapRes.body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) {
-      locs.push(decodeEntities(m[1].trim()));
+    for (const url of validLocs(sitemapRes.body)) {
+      locs.push(url);
       if (locs.length >= 60) break;
     }
 
     const isIndex = /<sitemapindex\b/i.test(sitemapRes.body) || (locs.length > 0 && locs.every((u) => isChildSitemapUrl(u) || /\.xml(\.gz)?(\?|$)/i.test(u)));
     if (!isIndex) {
       const pageUrls = collectPageUrls(locs, 50);
-      return { url: sitemapTarget, found: pageUrls.length > 0, isIndex: false, childSitemaps: [], urlCount: pageUrls.length, sampleUrls: pageUrls.slice(0, 10), allUrls: pageUrls };
+      return { url: sitemapTarget, found: pageUrls.length > 0, isIndex: false, childSitemaps: [], invalidLocCount, urlCount: pageUrls.length, sampleUrls: pageUrls.slice(0, 10), allUrls: pageUrls };
     }
 
     // Prioritize default/page/Chinese child sitemaps and expand up to 3
@@ -588,10 +619,9 @@ async function fetchSitemapUrls(sitemapTarget) {
     const expandedUrls = [];
     await mapLimit(childCandidates, CONCURRENCY, async (childUrl) => {
       try {
-        const r = await fetchWithRedirects(childUrl);
+        const r = await fetchWithRedirects(childUrl, 6, DEFAULT_UA, { sitemap: true });
         if (!r.ok || r.status !== 200 || !/<loc>/i.test(r.body)) return;
-        for (const m of r.body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) {
-          const u = decodeEntities(m[1].trim());
+        for (const u of validLocs(r.body)) {
           const parsed = parseSitemapLoc(u);
           if (parsed && !SKIP_EXT_RE.test(parsed.pathname)) expandedUrls.push(u);
           if (expandedUrls.length >= 80) break;
@@ -604,6 +634,7 @@ async function fetchSitemapUrls(sitemapTarget) {
       url: sitemapTarget,
       found: uniqueUrls.length > 0 || childCandidates.length > 0,
       isIndex: true,
+      invalidLocCount,
       childSitemaps: locs.filter((u) => parseSitemapLoc(u)).slice(0, 8),
       urlCount: uniqueUrls.length,
       sampleUrls: uniqueUrls.slice(0, 10),
@@ -672,7 +703,7 @@ async function run() {
     ? { found: true, status: robotsRes.status, ...parseRobots(robotsRes.body) }
     : { found: false, status: robotsRes.status, error: robotsRes.error || 'missing-or-invalid', sitemaps: [], botStatus: {}, disallowedPaths: [] };
 
-  const xmlSitemap = robots.sitemaps.find((u) => !/llms\.txt$/i.test(u)) || `${origin}/sitemap.xml`;
+  const xmlSitemap = robots.sitemaps.find((u) => parseSitemapLoc(u) && !/llms\.txt$/i.test(u)) || `${origin}/sitemap.xml`;
   const sitemapData = await fetchSitemapUrls(xmlSitemap);
   const sitemapUrls = sitemapData.allUrls || [];
   delete sitemapData.allUrls;
@@ -764,15 +795,22 @@ function renderHtmlReport(s) {
   } else {
     const statuses = Object.entries(s.robots.botStatus);
     const blocked = statuses.filter(([, status]) => status.startsWith('blocked')).map(([bot]) => bot);
+    const blockedSearch = blocked.filter((bot) => !TRAINING_BOTS.has(bot));
+    const blockedTraining = blocked.filter((bot) => TRAINING_BOTS.has(bot));
     const limited = statuses.filter(([, status]) => status.includes('path rules') || status.startsWith('mixed')).map(([bot]) => bot);
-    if (blocked.length) {
+    if (blockedSearch.length) {
       const all = blocked.length === statuses.length;
-      alerts.push({ level: 'P0', text: `robots.txt 声明禁止抓取：${all ? '全部受检爬虫' : blocked.join('、')}。HTTP 可读取不代表允许抓取，请按站点意图核对。` });
+      alerts.push({ level: 'P0', text: `robots.txt 声明禁止抓取：${all ? '全部受检爬虫' : blockedSearch.join('、')}。HTTP 可读取不代表允许抓取，请按站点意图核对。` });
+    }
+    if (blockedTraining.length) {
+      alerts.push({ level: 'P2', text: `robots.txt 声明限制训练爬虫：${blockedTraining.join('、')}。按诊断标准不计 P0，是否放行训练由站点自行决定。` });
     }
     if (limited.length) alerts.push({ level: 'P1', text: `robots.txt 含路径限制或例外规则：${limited.join('、')}。请逐项核对目标路径。` });
   }
   if (!s.sitemap?.found) alerts.push({ level: 'P1', text: `未检测到有效 sitemap.xml，影响核心业务页发现效率。` });
-  if (okPages.length && jsonLdPages === 0) alerts.push({ level: 'P1', text: `抓取页面均未配置 JSON-LD 结构化数据（Organization / Product / FAQPage）。` });
+  if (s.sitemap?.invalidLocCount) alerts.push({ level: 'P1', text: `Sitemap 抽样跳过 ${s.sitemap.invalidLocCount} 个无效或相对 loc，请使用完整 HTTP(S) 地址。` });
+  const invalidJsonLdPages = okPages.filter((p) => (p.jsonLd || []).some((j) => j.type === 'InvalidJSON') && !(p.jsonLd || []).some((j) => j.type !== 'InvalidJSON')).length;
+  if (okPages.length && jsonLdPages === 0) alerts.push({ level: 'P1', text: invalidJsonLdPages ? `抓取页面仅有无效 JSON-LD，不能视为已配置结构化数据（Organization / Product / FAQPage）。` : `抓取页面均未配置 JSON-LD 结构化数据（Organization / Product / FAQPage）。` });
   const anySameAs = s.pages.some((p) => p.citability?.hasSameAs);
   if (jsonLdPages > 0 && !anySameAs) alerts.push({ level: 'P1', text: `已配置 JSON-LD，但未声明 sameAs 跨平台官方账号绑定，建议补全以增强 AI 实体消歧。` });
   const anyDate = s.pages.some((p) => p.citability?.hasDateSignal);
@@ -799,7 +837,10 @@ function renderHtmlReport(s) {
     if (p.imageHeavy) flags.push('<span class="tag tag-red">纯图切图</span>');
     if (p.noindex) flags.push('<span class="tag tag-red">noindex</span>');
     if (p.jsChallenge) flags.push('<span class="tag tag-red">人机拦截</span>');
-    if ((p.jsonLd || []).length) flags.push(`<span class="tag tag-green">JSON-LD (${p.jsonLd.length})</span>`);
+    const validLd = (p.jsonLd || []).filter((j) => j.type !== 'InvalidJSON').length;
+    const invalidLd = (p.jsonLd || []).filter((j) => j.type === 'InvalidJSON').length;
+    if (validLd) flags.push(`<span class="tag tag-green">JSON-LD (${validLd})</span>`);
+    if (invalidLd) flags.push(`<span class="tag tag-red">无效 JSON-LD (${invalidLd})</span>`);
     if (p.citability?.hasDateSignal) flags.push('<span class="tag tag-blue">含时效</span>');
     if (!flags.length) flags.push('<span class="tag tag-muted">标准HTML</span>');
     return `<tr>

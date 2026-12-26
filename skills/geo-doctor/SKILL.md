@@ -13,7 +13,7 @@ metadata:
 ## 核心原则
 
 1. **先抓真实证据，再下诊断结论**：绝不凭印象或浏览器渲染后的画面臆测爬虫能读到什么，必须先运行 `scripts/inspect-site.mjs` 拿到原始抓取快照。
-2. **脚本抓硬事实，Agent 做 GEO 语义判断**：脚本负责 HTTP 状态、跳转链、Sitemap Index 展开（含 `.xml.gz`：文件本身为 gzip，或 HTTP `Content-Encoding` 解压后的 XML 文本）、跳过无效 sitemap URL、均衡选页、JS 空壳、纯图切图、`@graph` JSON-LD、`sameAs`、时效信号与正文/页脚提取；实体消歧、Chunk 级可引用性、适用边界缺失与改写建议由 Agent 读完原文后判断。损坏的 gzip 子图或无效 `<loc>` 只跳过该项，不中断整站体检。
+2. **脚本抓硬事实，Agent 做 GEO 语义判断**：脚本负责 HTTP 状态、跳转链、Sitemap Index 展开（含 `.xml.gz`：文件本身为 gzip，或 HTTP `Content-Encoding` 解压后的 XML 文本）、只接受有效 `http/https` sitemap URL、每个站点地图流式读取及 gzip 解压均限 2 MiB、跳过无效或相对地址并在 sitemap.invalidLocCount 和 HTML 报告中提示抽样跳过数量、均衡选页、JS 空壳、纯图切图、`@graph` JSON-LD（无效 JSON 标为无效，不计正常 schema）、`sameAs`、时效信号与正文/页脚提取；实体消歧、Chunk 级可引用性、适用边界缺失与改写建议由 Agent 读完原文后判断。损坏的 gzip 子图或无效 `<loc>` 只跳过该项，不中断整站体检。仅限制 `GPTBot` / `ClaudeBot` 等训练爬虫时，HTML 报告按 rubric 不计 P0。
 3. **只说能验证的话，给能直接用的改法**：每一条问题必须附实测 URL、状态码或正文摘录；绝不编造官网里没有且用户未提供的公司数字或法定信息（缺项用 `[待填入]` 标明）；区分搜索/RAG 爬虫阻断（P0）与训练爬虫策略（不判 P0）；不打虚构的 0–100 分，也不承诺改完官网就能被豆包/DeepSeek 推荐。
 
 ## 执行流程
