@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ExternalLink } from '../icons'
 import type { SkillEntry, SkillStatus } from '../types/skill'
-
-declare const __BUILD_STAMP__: string
-
-const BUILD_STAMP = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : 'dev'
+import { fetchPageJson } from '../utils/journalLoader'
 
 const STATUS_LABELS: Record<SkillStatus, string> = {
   public: '公开',
@@ -15,34 +12,35 @@ const STATUS_LABELS: Record<SkillStatus, string> = {
 
 const STATUS_ORDER: SkillStatus[] = ['public', 'experiment', 'personal', 'unavailable']
 
+let refreshedSkills: SkillEntry[] | undefined
+
+function validSkills(data: unknown): data is SkillEntry[] {
+  return Array.isArray(data) && data.length > 0 && data.every(item =>
+    item && STATUS_ORDER.includes(item.status) && typeof item.name === 'string' && item.name.trim() &&
+    typeof item.id === 'string' && typeof item.description === 'string' &&
+    typeof item.category === 'string' && (item.url === undefined || typeof item.url === 'string'))
+}
+
 export function Skills({ initialEntries }: { initialEntries?: SkillEntry[] } = {}) {
-  const [entries, setEntries] = useState<SkillEntry[]>(initialEntries ?? [])
-  const [loading, setLoading] = useState(!initialEntries)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [entries, setEntries] = useState(refreshedSkills ?? initialEntries ?? [])
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    const previousTitle = document.title
-    document.title = 'Skill · 方鑫三个金'
-
-    async function load() {
-      try {
-        const response = await fetch(`/data/skills.json?v=${BUILD_STAMP}`, { cache: 'no-cache' })
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        const data = (await response.json()) as SkillEntry[]
-        setEntries(Array.isArray(data) ? data : [])
-        setLoadError(null)
-      } catch {
-        setLoadError('Skill 列表加载失败，请稍后重试。')
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    void load()
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
+    const controller = new AbortController()
+    const { signal } = controller
+    fetchPageJson('/data/skills.json', signal)
+      .then((data) => {
+        if (signal.aborted) return
+        if (!validSkills(data)) throw new Error('Invalid skills list')
+        refreshedSkills = data
+        setEntries(data)
+      })
+      .catch(() => {
+        if (!signal.aborted) setFailed(true)
+      })
+    return () => controller.abort()
+  }, [attempt])
 
   const groups = STATUS_ORDER.map((status) => ({
     status,
@@ -62,11 +60,11 @@ export function Skills({ initialEntries }: { initialEntries?: SkillEntry[] } = {
       <section className="prose-zh" style={{ marginBottom: '40px' }}>
         <h2>选择与安装</h2>
         <p>官网诊断选 GEO Doctor；品牌文章选 GEO Article Writer；抖音数据整理选 douyin-get；账号经营复盘选抖音账号诊断。</p>
-        <p>下面的命令安装主仓库的 4 个技能。方鑫宣传片和 Cut Director 需从各自仓库单独安装。</p>
+        <p>下面的命令安装主仓库的 4 个技能。方鑫宣传片和 Fangxin Cut 需从各自仓库单独安装。Fangxin Cut 的安装名是 <code>whiteboard-viz</code>，可为口播视频制作白板动效、人后大字和字幕。</p>
         <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>npx -y skills add Fangx-AI/fangxin-skills -g --all</pre>
         <p>想先试一下？用 GEO Doctor 检查自己的网站，请它生成一份能在浏览器里打开的 HTML 报告。抖音转写需要额外配置，详见各工具说明。</p>
       </section>
-      {loading ? (
+      {!failed && entries.length === 0 ? (
         <div aria-busy="true" aria-live="polite">
           {Array.from({ length: 6 }).map((_, index) => (
             <div key={index} className="list-row">
@@ -75,8 +73,17 @@ export function Skills({ initialEntries }: { initialEntries?: SkillEntry[] } = {
             </div>
           ))}
         </div>
-      ) : loadError ? (
-        <p className="skill-message">{loadError}</p>
+      ) : entries.length === 0 ? (
+        <div className="skill-message">
+          <p role="alert">Skill 列表加载失败，请检查网络后重试。</p>
+          <button
+            type="button"
+            onClick={() => { setFailed(false); setAttempt(value => value + 1) }}
+            className="text-sm underline underline-offset-4"
+          >
+            重新加载
+          </button>
+        </div>
       ) : (
         <div className="skill-groups">
           {groups.map((group) => (
