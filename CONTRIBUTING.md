@@ -6,7 +6,7 @@
 
 - 安装或运行问题请用[技能问题模板](https://github.com/Fangx-AI/fangxin-skills/issues/new?template=skill-bug.yml)，优先使用[离线样本](examples/README.md)。
 - 修复时附能复现问题的测试。请勿提交真实账号、Cookie、客户数据或转写缓存。新增依赖请说明用途。
-- 只改技能可先用 Node.js 22 和 Python 3.11 运行 `npm run test:skills`，不需抖音登录或模型。只改首页请先查看[归档生成规则](docs/github-reading-layout.md)并检查两种语言的链接。
+- 只改技能可先用 Node.js 22.18+ 和 Python 3.11+ 运行 `npm run test:skills`，不需抖音登录或模型。若解释器不在 PATH 中，可将 `PYTHON` 设为可执行文件的完整路径。只改首页请先查看[归档生成规则](docs/github-reading-layout.md)并检查两种语言的链接。
 
 ## 可以提交什么
 
@@ -27,21 +27,20 @@
 
 ## 提交前检查
 
-代码或内容变更提交前，请运行：
+首次安装时在仓库根目录执行以下命令。浏览器仅用于测试本地构建的页面，不读取日常浏览器的账号和缓存。
 
 ```bash
-npm run test:skills
-npm run validate:content
-npm run lint
-npm run typecheck
-npm run build
+npm ci
+npx playwright-core install --only-shell chromium
 ```
 
-也可以直接运行：
+每次提交前使用和 CI 相同的发布检查。浏览器测试覆盖慢网切文、刷新失败、缓存、错误响应和历史链接。Linux 额外在临时目录中做真实目录切换和回滚，其他系统会显示该项跳过。检查不会推送或发布站点。
 
 ```bash
 npm run check:release
 ```
+
+如改动了纪实，先运行 `npm run docs:github`，按[更新说明](docs/github-reading-layout.md)核对生成内容。检查后请用 `git status --short` 核对新增和修改的文件。CI 会拒绝构建后仍有差异或出现未跟踪文件的提交。
 
 ## 内容修改原则
 

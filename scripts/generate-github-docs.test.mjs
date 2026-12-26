@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { buildBodyBlocks, renderBodyBlocks, sourceLines } from './journal-markdown-format.mjs'
 import {
@@ -33,6 +33,11 @@ assert.match(markdown, /!\[桌面代办清单DeskFlow 图 1\]\(\.\.\/assets\/day
 assert.doesNotMatch(markdown, /\[IMG:0\]/)
 
 const entries = readJournalEntries()
+assert.deepEqual(
+  readdirSync('docs/2026').filter(name => name.endsWith('.md')).sort(),
+  entries.map(entry => entry.slug + '.md').sort(),
+  'Archive files must match the current inventory, including removed or renamed posts',
+)
 const day103 = entries.find((entry) => entry.slug === 'day-103')
 assert.ok(day103, 'day-103 fixture must exist in journal entries')
 
@@ -66,7 +71,13 @@ for (const entry of entries) {
   const expectedImages = [...entry.content.matchAll(/\[IMG:(\d+)\]/g)].map((match) => {
     const index = Number(match[1])
     const localPath = localImagePath(entry, index, entry.images[index])
-    assert.ok(existsSync(path.resolve('docs/2026', localPath)), `${entry.slug}: missing local image ${index}`)
+    const file = path.resolve('docs/2026', localPath)
+    assert.ok(existsSync(file), `${entry.slug}: missing local image ${index}`)
+    const image = readFileSync(file)
+    assert.ok(image.length, `${entry.slug}: empty image ${index}`)
+    if (entry.images[index].startsWith('/images/')) {
+      assert.ok(image.equals(readFileSync('public' + entry.images[index])), `${entry.slug}: stale archive image ${index}`)
+    }
     return localPath
   })
   const actualImages = [...output.matchAll(/!\[[^\n]*?\]\((\.\.\/assets\/[^)]+)\)/g)].map((match) => match[1])

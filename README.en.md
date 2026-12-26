@@ -2,7 +2,7 @@
 
 [中文](./README.md) | English
 
-Turning AI into real revenue-generating solo-founder workflows: ready-to-install Agent Skills organized by domain + 229 public journal entries from **One-Person Company Journal**.
+Ready-to-install Agent Skills for running a solo business, alongside public entries from **One-Person Company Journal**.
 
 **[Join FangXin’s WeChat Q&A group (CNY 199 per person)](#fangxin-wechat-qa-group)**
 
@@ -24,7 +24,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 - [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) — One-click Douyin account diagnosis.
 - [**`douyin-get`**](skills/douyin-get/SKILL.md) — One-click offline Douyin data & transcript extractor.
 - [**`fx-promo`**](https://github.com/Fangx-AI/fx-promo) helps you make editable promotional videos with Codex. [Watch popular Astra promos](https://fangx-ai.github.io/fx-promo/) and adapt the prompts with 12 industry guides. (`npx -y skills add Fangx-AI/fx-promo --skill fx-promo -a codex -g`)
-- **[Fangxin Cut Skill](https://github.com/Fangx-AI/fangxin-cut-skill)** — Split recordings, choose takes, edit screencasts, caption videos and compare covers. (`npx skills add Fangx-AI/fangxin-cut-skill --skill fangxin-cut`)
+- **[Fangxin Cut Skill](https://github.com/Fangx-AI/fangxin-cut-skill)** — Add whiteboard animations, behind-subject typography and captions to talking-head videos. Installs as `whiteboard-viz`. (`npx -y skills add Fangx-AI/fangxin-cut-skill --skill whiteboard-viz`)
 - **[water-koubo](https://github.com/waterbrojx/water-koubo)** `by @waterbrojx` — One-click viral Douyin talking-head script remixing. (`npx -y skills add waterbrojx/water-koubo -g --all`)
 - **[weiyu-vibevideo-skills](https://github.com/sakuraoxo-clio/weiyu-vibevideo-skills)** `by @sakuraoxo` — AI vertical video editing with behind-subject typography & PiP relationship boards. (`npx -y skills add sakuraoxo-clio/weiyu-vibevideo-skills -g --all`)
 - **[baoyu-post-to-x](https://github.com/JimLiu/baoyu-skills/tree/main/skills/baoyu-post-to-x)** `by @JimLiu` — One-click X posts & illustrated X Articles publishing. (`npx -y skills add JimLiu/baoyu-skills --skill baoyu-post-to-x -g`)
@@ -40,9 +40,9 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 
 - **[better-life](https://github.com/Fangx-AI/better-life)** (★50+) — 650 practical life & money-saving guides.
 
-## 4. One-Person Company Journal (229 Entries)
+## 4. One-Person Company Journal
 
-All 229 original Chinese journal entries remain preserved in [`docs/`](docs/) and indexed in [README.md](./README.md#最近更新).
+The [Chinese archive](./README.md#全部文章) contains <!-- journal-count -->190 entries, latest issue No. 229<!-- /journal-count -->. The [articles](docs/2026/) keep their original issue numbers, including gaps.
 
 <a id="community--licensing"></a>
 

@@ -10,7 +10,11 @@ npm run test:github-docs
 npm run check:release
 ```
 
-生成器负责首页最近更新、完整归档、文章导航、已知发布日期、原文入口与本地配图。没有记录的日期不补写。
+生成器负责首页最近更新、完整归档、文章导航、已知发布日期、原文入口与本地配图。没有记录的日期不补写。两个 README 的 `journal-count` 注释中间会自动更新实际篇数与最大数字期号。保留这对标记，其余介绍可单独维护。期号允许跳号，周报也计入总篇数。
+
+历史链接以已发布地址为准。第 219 期《抖音推出CLI》在校正期号前已经使用 `day-218`，因此归档文件、图片路径和站点地图沿用该地址，`/journal/day-219` 会引导到原文章。其他期号调整如需保留已分享的地址，在 `src/utils/journal.ts` 的 `JOURNAL_ALIASES` 中记录从自然期号到原地址的映射，并核对两条路径。重复期号和冲突地址都会阻止生成。
+
+运行 `npm run build` 会更新 `public/data/journal-index.json`、详情 JSON 与 `public/sitemap.xml`。请将这些文件和档案一起提交。构建只在 `dist/images` 中自动补 WebP。手动运行 `npm run optimize:images` 才会在 `public/images` 旁生成副本。
 
 ## 排版与原文分开
 

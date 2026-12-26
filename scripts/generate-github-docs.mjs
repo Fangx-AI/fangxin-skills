@@ -242,8 +242,6 @@ ${archive}
 }
 
 async function downloadImage(url, outputPath) {
-  if (existsSync(outputPath)) return
-
   if (url.startsWith('/images/')) {
     const publicDir = path.join(rootDir, 'public')
     const sourcePath = path.resolve(publicDir, `.${url}`)
@@ -253,6 +251,7 @@ async function downloadImage(url, outputPath) {
     return
   }
 
+  if (existsSync(outputPath) && (await readFile(outputPath)).length) return
   const response = await fetch(url, {
     signal: AbortSignal.timeout(30000),
     headers: {

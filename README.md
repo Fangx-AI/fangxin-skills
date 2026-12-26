@@ -2,7 +2,7 @@
 
 中文 | [English](./README.en.md)
 
-把 AI 变成一人公司真能赚钱的工作流：可一键安装的实战 Agent Skills + 229 期《一人公司纪实》真实公开记录（已跑到月盈利 1–2 万元，持续更新中）。
+把 AI 变成一人公司真能赚钱的工作流。这里有可一键安装的实战 Agent Skills，也有《一人公司纪实》的公开记录（已跑到月盈利 1–2 万元，持续更新中）。
 
 **[一键安装](#一键安装) · [自媒体板块](#一自媒体增长与创作板块) · [GEO 板块](#二geo-与-ai-搜索获客板块) · [实用资源板块](#三一人公司实用资源板块) · [实战答疑群（199 元/人）](#fangxin实战答疑群) · [一人公司纪实](#最近更新)**
 
@@ -34,7 +34,7 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 | [**`douyin-account-diagnosis`**](skills/douyin-account-diagnosis/SKILL.md) | 一键诊断你的抖音账号 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-account-diagnosis -g` |
 | [**`douyin-get`**](skills/douyin-get/SKILL.md) | 一键扒抖音数据与口播文案 | `npx -y skills add Fangx-AI/fangxin-skills --skill douyin-get -g` |
 | [**`fx-promo` 方鑫宣传片**](https://github.com/Fangx-AI/fx-promo) | [看热门宣传片](https://fangx-ai.github.io/fx-promo/)，选 12 个行业的分镜和制作指令，用 Codex 做自己的宣传片 | `npx -y skills add Fangx-AI/fx-promo --skill fx-promo -a codex -g` |
-| **[Fangxin Cut Skill](https://github.com/Fangx-AI/fangxin-cut-skill)** | 连录口播分条、挑重录、校字幕、剪录屏和做封面 | `npx skills add Fangx-AI/fangxin-cut-skill --skill fangxin-cut` |
+| **[Fangxin Cut Skill](https://github.com/Fangx-AI/fangxin-cut-skill)** | 给口播视频加白板动效、人后大字和字幕，安装名为 `whiteboard-viz` | `npx -y skills add Fangx-AI/fangxin-cut-skill --skill whiteboard-viz` |
 | **[water-koubo](https://github.com/waterbrojx/water-koubo)** `by @waterbrojx` | 一键二创抖音爆款口播文案 | `npx -y skills add waterbrojx/water-koubo -g --all` |
 | **[weiyu-vibevideo-skills](https://github.com/sakuraoxo-clio/weiyu-vibevideo-skills)** `by @sakuraoxo` | AI 剪辑人后大字与圆窗关系图 | `npx -y skills add sakuraoxo-clio/weiyu-vibevideo-skills -g --all` |
 | **[baoyu-post-to-x](https://github.com/JimLiu/baoyu-skills/tree/main/skills/baoyu-post-to-x)** `by @JimLiu` | 一键发布 X 帖子与带图长文 | `npx -y skills add JimLiu/baoyu-skills --skill baoyu-post-to-x -g` |
@@ -117,7 +117,9 @@ npx -y skills add Fangx-AI/fangxin-skills --skill geo-article-writer -g
 
 ---
 
-## 四、一人公司纪实板块（229 期完整公开记录）
+## 四、一人公司纪实板块
+
+<!-- journal-count -->已收录 190 篇，最新第 229 期<!-- /journal-count -->。原始期号有跳号，保留原编号。
 
 ## 最近更新
 
