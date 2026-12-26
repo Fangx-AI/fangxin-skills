@@ -52,7 +52,7 @@
 - Node.js 22
 - npm
 
-CI 使用 `.github/workflows/ci.yml`，其中 Node 版本固定为 22。
+完整校验另需 Python 3.11+ 和 Chromium 无头浏览器，安装步骤见第 10 节。
 
 首次安装：
 
@@ -213,12 +213,11 @@ public/data/journal-entries.json
 生产构建前的 `prebuild` 会自动执行：
 
 ```bash
-npm run optimize:images
 npm run build:journal-index
 npm run sitemap:generate
 ```
 
-因此 `npm run build` 会更新部分生成物。构建后要检查 git diff，确认生成结果符合预期。
+图片优化在 Vite 打包后针对 `dist/` 执行。`npm run build` 会更新部分生成物。构建后要检查 git diff，确认生成结果符合预期。
 
 ## 6. 常用开发命令
 
@@ -300,17 +299,7 @@ npm run typecheck
 npm run check:release
 ```
 
-部署：
-
-```bash
-npm run deploy
-```
-
-部署后检查：
-
-```bash
-npm run check:postdeploy
-```
+远端探测、正式发布、独立 HTTP 检查和回退见第 9 节。
 
 ## 7. 新增或修改日志的标准流程
 
@@ -502,160 +491,63 @@ src/index.css
 
 ## 9. 构建、发布和部署流程
 
-### 9.1 构建
+本节说明操作条件。**本次仅更新说明，未连接生产服务器，未正式上线。** 本地检查、CI 和远端探测都不能证明发布成功。
 
-生产构建：
+### 9.1 构建与配置
 
-```bash
-npm run build
-```
+`npm run build` 先按第 5.3 节生成索引和 sitemap，随后依次执行 TypeScript 构建、Vite 打包、`node scripts/optimize-images.mjs --dist`、页面预渲染和 `npm run test:geo`。只发布 `dist/` 中的静态文件，勿提交该目录。
 
-它会先触发 `prebuild`：
+从项目根目录运行命令。参照 [.env.example](../.env.example) 设置本地变量，勿提交真实配置。`scripts/deploy-config.mjs` 按进程环境、`.env.local`、`.env`、默认值的顺序取值，空字符串也会覆盖低优先级的值。
 
-```bash
-npm run optimize:images
-npm run build:journal-index
-npm run sitemap:generate
-```
+| 变量 | 用途 |
+| --- | --- |
+| `DEPLOY_REMOTE` | 探测、发布和回退必填。填主机名、SSH 别名或 `user@host`。自定义端口放在 SSH 配置里。 |
+| `DEPLOY_REMOTE_DIR` | 上述三项必填。填现有站点的物理绝对路径，如 `/srv/www/site`。至少两级，不能含空格、点段或符号链接。 |
+| `DEPLOY_LOCAL_DIST` | 默认 `dist`。只改变打包来源，构建仍写入 `dist/`。改用其他目录时先确认它就是本次已验证的产物。 |
+| `CHECK_BASE_URL` | 默认 `https://fxin.cc`。只接受 HTTP(S) 源地址，不能带凭据、子路径、查询或片段。必须指向此次操作的站点，尤其注意测试环境。 |
+| `CHECK_TIMEOUT_MS` | 每次 HTTP 请求的超时，整数 1–60000 毫秒，默认 12000。 |
+| `VITE_RUM_ENDPOINT` | 前端构建时的可选公开监控地址，留空关闭。不要写密钥。 |
 
-然后执行：
+### 9.2 首次使用及权限变化
 
-```bash
-tsc -b && vite build
-```
+1. 本机先满足第 10 节的依赖，另备支持 `-czf` 的 `tar` 和 OpenSSH 客户端。核验主机指纹并配置非交互登录，脚本使用 `BatchMode=yes`。远端登录 shell 须允许执行 `python3 -I`。
+2. 远端需 Linux、Python 3 标准库（含 `ctypes`、`fcntl`、`tarfile`）、文件锁和支持 `renameat2(RENAME_EXCHANGE)` 的 libc、内核及文件系统。站点与备份目录须可在同一文件系统交换，站点不能是挂载点。静态服务器须能读取新目录，按路由提供预渲染页面，并正确返回资源类型。
+3. 目标须已有可读的 `index.html`、首页引用的 `/assets/*.js`、`journal/index.html`、`data/journal-index.json` 和 `sitemap.xml`。空目录须先另行初始化。只放可替换的静态文件，交换后站内额外文件也会随旧目录移走。
+4. 部署账号须能遍历路径、读写和交换站点目录，且对**站点父目录有写入和执行权限**。使用专用父目录。以 `/srv/www/site` 为例，脚本会在旁边建立私有目录 `/srv/www/.site.releases`，须归部署账号所有，权限 `0700`。预留压缩包、展开目录和历史版本的空间。
+5. 旧 sudo 白名单无法提供这些目录权限。新脚本不调用 sudo、scp、远端 tar 或 Nginx 重载。取得远端操作授权后，先运行 `npm run deploy:probe`。探测会创建或使用私有目录和锁，在其中交换两个临时目录，不切换站点。失败就停下，请管理员核对上述条件后重新探测，不要改用提权覆盖。通过只说明探测项正常，实际站点交换和 HTTP 仍待验证。
 
-构建产物输出到：
+### 9.3 发布与确认
 
-```text
-dist/
-```
+正式发布需另获授权。确认目标和回退方案后运行 `npm run deploy`。
 
-`dist/` 不应提交到 git。
+1. 命令先执行 `npm run check:release`。`scripts/deploy.mjs` 再检查待打包目录、首页资源、各篇详情页和数据等，拒绝隐藏条目、链接及特殊文件。只使用干净的构建目录。
+2. 本机生成临时压缩包，通过 SSH 输入流传输。`scripts/release_site.py` 持独占锁，在独立目录校验长度、SHA-256 和归档内容。压缩包最多 1 GiB，展开文件合计最多 2 GiB。锁冲突、传输错误或切换前校验失败时，现网目录保持原样。
+3. 记录 `Backup location`。远端原子交换候选目录与站点，旧站留在该路径，**此时访客已可能看到新版本**。本机收到 `READY` 后执行 HTTP 检查，并核对各抽检页面引用的入口 JS 与候选版本一致。通过才发送 `COMMIT`，远端更新 `previous` 并返回 `COMMITTED`。以客户端显示 `Release confirmed` 且退出码为 0 为准。
+4. 单独执行 `npm run check:postdeploy` 只发 HTTP 请求，无需 SSH。它检查同源响应、状态、类型、非空内容、预渲染元数据、首页脚本和样式、主图、技能数据、robots、llms、索引与 sitemap，并抽查索引首篇和 `day-72` 的页面及 JSON。即使更换检查地址，canonical、og:url 和站点地图中的正式域名仍应为 `https://fxin.cc`。单独检查没有预期入口 JS，不能据此认定指定版本已发布。
 
-### 9.2 部署配置
+### 9.4 失败、断连和回退
 
-部署脚本：
+- **切换后校验失败**时客户端发送 `ABORT`。远端在 180 秒内未收到 `COMMIT`、读到断连或提交前更新指针失败时，会尝试换回原目录。`RESTORED` 表示交换已撤销，仍需复核站点。
+- **断连或出现 `Release not confirmed`** 时先停止重试。提交回执可能丢失，也可能恢复失败。等远端进程退出、锁释放，核对站点和打印的备份路径下的 `index.html`、入口 JS、变更内容及 `previous` 指向，再复查对外 HTTP。若无法确认，保留现场和旧目录，由管理员核实后恢复，禁止直接解压覆盖、删除备份或盲目回退。
+- **已确认需要回退**时，先核对私有目录中 `previous` 所指的 `release-*` 存在且是期望版本。获授权后执行 `npm run rollback`。它不重新构建，持锁交换这两个目录并执行同样的在线校验，失败也会尝试换回。成功后指针名称不变，对应目录已装入刚撤下的版本。再次执行会切回去，不能连续执行以逐版回退。
+- **旧备份**不会自动轮换。首次成功发布前可能没有 `previous`。旧流程的备份及更早的 `release-*` 不会自动成为回退目标。定期检查空间，确认没有操作在进行并核实保留策略后，再由管理员归档或清理无关版本，保留当前可回退版本及所有待排查目录。
 
-```text
-scripts/deploy.mjs
-```
+## 10. 本地校验和 CI
 
-部署脚本读取 `.env.local` 或 `.env` 中的变量。参考模板：
-
-```text
-.env.example
-```
-
-必填。以下是变量名示例，真实值通过安全渠道从原维护者处获取，不要提交到仓库：
-
-```bash
-DEPLOY_REMOTE=<ssh-user-and-host>
-DEPLOY_REMOTE_DIR=<remote-site-directory>
-```
-
-可选：
-
-```bash
-DEPLOY_LOCAL_DIST=dist
-CHECK_BASE_URL=https://fxin.cc
-CHECK_TIMEOUT_MS=12000
-VITE_RUM_ENDPOINT=
-```
-
-不要把 `.env` 或 `.env.local` 提交到仓库。
-
-### 9.3 部署脚本做了什么
-
-`npm run deploy` 实际执行：
-
-```bash
-npm run build
-node scripts/deploy.mjs
-npm run check:postdeploy
-```
-
-`scripts/deploy.mjs` 的动作：
-
-1. 检查 `dist/index.html` 是否存在。
-2. 检查 `index.html` 引用的静态资源是否都存在于 `dist/`。
-3. 把整个 `dist/` 打包成 `dist-deploy.tar.gz`。
-4. 用 `scp` 上传到服务器 `/tmp/`。
-5. 通过 `ssh` 在服务器解压到 `DEPLOY_REMOTE_DIR`。
-6. 修改文件所有者和权限。
-7. 执行 `nginx -t`。
-8. reload Nginx。
-9. 删除本地和远端临时 tarball。
-
-远端 sudoers 需要允许脚本里的特定命令，否则部署会失败。
-
-### 9.4 服务器要求
-
-生产服务器至少要满足：
-
-- 能通过 SSH 访问。
-- 已配置 Nginx 或等价静态服务器。
-- `DEPLOY_REMOTE_DIR` 指向站点目录。
-- 对 SPA 路由有 fallback，否则 `/journal/:slug` 刷新可能 404。
-- HTTPS 证书有效。
-- Nginx reload 权限配置正确。
-
-Nginx 安全头建议见：
-
-```text
-docs/security-ops.md
-```
-
-## 10. CI、校验和发布前检查
-
-GitHub Actions 配置：
-
-```text
-.github/workflows/ci.yml
-```
-
-CI 会执行：
+使用 Node.js 22、npm 和 Python 3.11+。技能测试可用进程环境变量 `PYTHON` 指定解释器路径。安装依赖后还需安装匹配的 Chromium 无头浏览器，`npm ci` 单独不会完成这一步。
 
 ```bash
 npm ci
-npm run validate:content
-npm run lint
-npm run typecheck
-npm run build
-```
-
-本地发布前建议执行更完整的：
-
-```bash
+npx playwright-core install --only-shell chromium
 npm run check:release
 ```
 
-它会执行：
+- `check:release` 依次运行 `test:skills`、`validate:content`、`test:github-docs`、`lint`、`typecheck`、`build`、`test:journal`、`test:browser` 和 `test:deploy`。无需生产配置，不发起实际部署。检查后用 `git status --short` 和 `git diff` 核对生成物。
+- 单跑 `npm run test:browser` 前先执行 `npm run build`。浏览器默认读取本地 `dist/`，`READING_DIST` 可在进程环境中另行指定。它验证预渲染页面加载脚本后的阅读行为，不验证线上网络和缓存。
+- `npm run test:deploy` 在本机用临时数据测试，Linux 还会执行目录交换、回退和锁测试，其他系统跳过该用例。它不连接目标服务器。
+- [GitHub Actions](../.github/workflows/ci.yml) 在 push 和 pull request 时使用 Ubuntu、Node.js 22 和 Python 3.11。运行 `npm ci` 后，用 `npx playwright-core install --with-deps --only-shell chromium` 安装浏览器和系统依赖，再运行 `npm run check:release`。随后检查 `git diff --exit-code HEAD` 及未忽略的未跟踪文件，最后用 `python scripts/package_skills.py` 打包并上传 `output/fangxin-skills.zip` 作为 CI 产物。CI 不探测服务器，也不发布网站。
 
-```bash
-npm run validate:content
-npm run test:github-docs
-npm run optimize:images
-npm run build:journal-index
-npm run lint
-npm run typecheck
-npm run build
-```
-
-注意：
-
-- `lint` 当前可能出现 React hooks warning，但规则已配置为 warning，不会阻断。
-- `build` 会触发 `prebuild`，因此可能改动生成物。
-- 发布前务必查看 `git diff`，确认没有意外内容变化。
-
-人工发布检查参考：
-
-```text
-docs/release-checklist.md
-docs/mobile-regression-checklist.md
-docs/seo-submit-checklist.md
-```
-
-其中部分旧清单有历史遗留项，例如 `/resources`、弹窗、背景视频。维护者执行时应以当前路由和页面为准。
+人工验收见[发布检查清单](release-checklist.md)、[移动端回归清单](mobile-regression-checklist.md)和[搜索引擎提交清单](seo-submit-checklist.md)。
 
 ## 11. SEO、缓存和静态资源策略
 
@@ -732,9 +624,7 @@ npm run build:journal-index
 
 ### 12.2 `/journal/:slug` 刷新后 404
 
-这是静态服务器 SPA fallback 问题。
-
-检查 Nginx 是否把未知路径 fallback 到 `index.html`。如果只部署了静态文件但没有 fallback，直接访问 `/journal/day-103` 会由服务器判定为不存在。
+核对 `dist/journal/<slug>/index.html` 是否存在，并确认静态服务器优先返回对应预渲染页面。把所有路径都指向首页会让状态码看似正常，却丢失详情页元数据。
 
 ### 12.3 日志正文图片不显示
 
@@ -778,7 +668,7 @@ npm run sitemap:generate
 
 常见原因：
 
-- `npm run build` 触发 `prebuild`，更新了图片、索引或 sitemap。
+- `npm run build` 触发 `prebuild`，更新了索引或 sitemap。
 - `npm run docs:github` 更新了 README、Markdown 或图片。
 - 生成脚本下载了新的 `docs/assets` 图片。
 
@@ -796,31 +686,11 @@ npm run sitemap:generate
 'react-hooks/set-state-in-effect': 'warn'
 ```
 
-只要没有 error，CI 不会失败。后续如果要消除 warning，需要重构对应 effect，但不是当前发布阻断项。
+该警告本身不会阻断 lint，仍须逐项核对第 10 节的其他检查。
 
 ### 12.8 部署失败
 
-按顺序检查：
-
-1. `.env.local` 是否存在。
-2. `DEPLOY_REMOTE` 是否正确。
-3. `DEPLOY_REMOTE_DIR` 是否正确。
-4. 本机是否能 SSH 到服务器。
-5. 远端 sudoers 是否允许脚本里的 tar、chown、find、nginx 命令。
-6. `nginx -t` 是否通过。
-7. `dist/` 是否构建成功。
-
-可以单独先运行：
-
-```bash
-npm run build
-```
-
-再运行：
-
-```bash
-node scripts/deploy.mjs
-```
+先区分本地检查失败和远端切换结果未确认。前者按第 10 节定位，后者按第 9.4 节核实版本后再处理。
 
 ## 13. 已知历史遗留和注意事项
 
@@ -977,7 +847,7 @@ scripts/build-journal-index.mjs
 scripts/deploy.mjs
 ```
 
-6. 做一次不发布的完整构建：
+6. 按第 10 节安装浏览器后，执行完整本地检查：
 
 ```bash
 npm run check:release
@@ -985,11 +855,7 @@ npm run check:release
 
 7. 查看构建后的 git diff，理解哪些文件会被脚本更新。
 
-8. 拿到服务器和环境变量后，先只运行部署后检查目标：
-
-```bash
-npm run check:postdeploy
-```
+8. 获得远端操作授权后，按第 9 节核对配置、探测权限并检查现有站点。
 
 9. 第一次正式发布前，让原维护者旁路观察一次。
 
@@ -1002,7 +868,7 @@ npm run check:postdeploy
 - 小改动、小提交、小发布。
 - 先改源数据，再跑生成脚本。
 - 发布前始终跑 `npm run check:release`。
-- 部署后始终跑 `npm run check:postdeploy`。
+- 发布后按清单复查站点，保留发布确认和备份位置。
 - 改脚本时同步更新本交接手册。
 - 遇到线上缓存问题，优先确认构建时间戳、生成物和部署目录。
 - 遇到内容问题，优先回到 `public/data/journal-entries.json`。
