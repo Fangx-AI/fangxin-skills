@@ -127,7 +127,7 @@ try {
   }
 
   const staticPages = [
-    { route: '/', title: '方鑫三个金｜一人公司纪实、AI 工具与 GEO 实践', description: '方鑫的一人公司实践记录：AI 工具开发、内容创作与 GEO。阅读真实项目日志，了解 Image2.fun、Cut Director 与公开 Skills。' },
+    { route: '/', title: '方鑫三个金｜一人公司纪实、AI 工具与 GEO 实践', description: '方鑫的一人公司实践记录：AI 工具开发、内容创作与 GEO。阅读真实项目日志，了解 Image2.fun、Fangxin Cut 与公开 Skills。' },
     { route: '/journal', title: '日志 · 方鑫三个金', description: '一人公司创业的日常记录。没有美化、没有包装，把每一天的所做、所想、所踩的坑都写下来。', siteData: { journalIndex: index } },
     { route: '/skills', title: 'Skill · 方鑫三个金', description: '方鑫做过、正在使用和持续迭代的 Skill，把反复做的事写成可复用的能力。', siteData: { skills } },
     { route: '/products', title: '产品 · 方鑫三个金', description: '方鑫独立制作的产品与工具。' },
@@ -167,12 +167,13 @@ try {
 <html lang="zh-CN"><head><meta charset="utf-8">
 <title>文章已迁移</title>
 <link rel="canonical" href="${escapeAttribute(origin + route)}">
-<meta http-equiv="refresh" content="0;url=${route}">
+<script>location.replace(${safeJson(route)} + location.search + location.hash)</script>
+<noscript><meta http-equiv="refresh" content="0;url=${route}"></noscript>
 </head><body><a href="${route}">继续阅读</a></body></html>
 `)
   }
   const notFound = await renderPage('/404', { title: '页面未找到 · 方鑫三个金', description: '该页面不存在，请返回首页或日志目录。', url: origin + '/404' })
-  await writeFile(path.join(dist, '404.html'), notFound.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace('</head>', '<meta name="robots" content="noindex" /></head>'))
+  await writeRoute('/404', notFound.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace('</head>', '<meta name="robots" content="noindex" /></head>'))
   console.log(`Prerendered ${staticPages.length} site pages and ${index.length} journal articles into dist/`)
 } finally {
   await vite.close()

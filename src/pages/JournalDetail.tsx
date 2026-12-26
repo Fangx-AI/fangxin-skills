@@ -89,10 +89,13 @@ function Article({ slug, initial }: { slug: string; initial: PrerenderedJournalD
       })
       .catch((error: unknown) => {
         if (signal.aborted) return
-        setFailure(error instanceof PageFetchError && error.status === 404 ? 'missing' : 'unavailable')
+        const missing = error instanceof PageFetchError && error.status === 404
+        // A JSON 404 invalidates the browser cache. Matching HTML remains readable.
+        if (missing) setEntry(initial?.entry ?? null)
+        setFailure(missing ? 'missing' : 'unavailable')
       })
     return () => controller.abort()
-  }, [slug, attempt])
+  }, [slug, attempt, initial])
 
   const missing = !entry && failure === 'missing'
   const title = entry ? getDisplayJournalTitle(entry) : failure ? '加载失败' : '加载中'

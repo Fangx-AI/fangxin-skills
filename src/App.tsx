@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom'
 import { Home } from './pages/Home'
 import { Journal } from './pages/Journal'
 import { JournalDetail } from './pages/JournalDetail'
@@ -7,6 +7,7 @@ import { Products } from './pages/Products'
 import { About } from './pages/About'
 import { SiteLayout } from './components/SiteLayout'
 import type { PrerenderedJournalData } from './utils/journalLoader'
+import { JOURNAL_ALIASES } from './utils/journal'
 import type { JournalIndexEntry } from './types/journal'
 import type { SkillEntry } from './types/skill'
 
@@ -19,6 +20,11 @@ declare global {
   interface Window {
     __PRERENDERED_SITE_DATA__?: PrerenderedSiteData
   }
+}
+
+function JournalRedirect({ slug }: { slug: string }) {
+  const { search, hash } = useLocation()
+  return <Navigate replace to={{ pathname: `/journal/${slug}`, search, hash }} />
 }
 
 function NotFound() {
@@ -53,6 +59,9 @@ export function AppRoutes({
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/journal" element={<Journal initialEntries={siteData?.journalIndex} />} />
+        {Object.entries(JOURNAL_ALIASES).map(([alias, slug]) => (
+          <Route key={alias} path={`/journal/${alias}`} element={<JournalRedirect slug={slug} />} />
+        ))}
         <Route path="/journal/:slug" element={<JournalDetail prerenderData={prerenderData} />} />
         <Route path="/skills" element={<Skills initialEntries={siteData?.skills} />} />
         <Route path="/reposts" element={<Navigate to="/skills" replace />} />

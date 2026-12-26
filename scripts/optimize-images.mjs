@@ -6,9 +6,8 @@
  * sibling .webp version next to each original. Skips files whose .webp is
  * already up-to-date (mtime newer than source). Reports total bytes saved.
  *
- * Designed to run as part of `npm run check:release`, so contributors only
- * have to drop new PNG/JPG files into /public/images/ and never think about
- * compression again.
+ * Builds optimize the copied images in dist only. The explicit
+ * optimize:images command still prepares files in public/images.
  */
 
 import { promises as fs } from 'node:fs'
@@ -19,7 +18,7 @@ import sharp from 'sharp'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const ROOT = path.resolve(__dirname, '..')
-const IMAGES_DIR = path.join(ROOT, 'public', 'images')
+const IMAGES_DIR = path.join(ROOT, process.argv.includes('--dist') ? 'dist' : 'public', 'images')
 
 const RASTER_EXTS = new Set(['.png', '.jpg', '.jpeg'])
 // Files containing these tokens skip optimization (e.g. social share assets
@@ -90,6 +89,7 @@ async function optimize() {
         .toFile(webpPath)
     } catch (err) {
       console.error(`  ✗ ${path.relative(ROOT, file)} → ${err.message}`)
+      process.exitCode = 1
       continue
     }
     const webpStat = await fs.stat(webpPath)

@@ -14,7 +14,7 @@ export function Home() {
     <article className="reading-column" style={{ margin: '40px auto 10px' }}>
       <section className="prose-zh" style={{ marginBottom: '32px' }}>
         <h1 style={{ fontSize: 'clamp(1.4rem, 4vw, 2rem)' }}>方鑫三个金｜一人公司纪实</h1>
-        <p>方鑫（方鑫三个金）是一人公司实践者与 AI 工具创作者，持续公开记录产品开发、内容创作与 GEO 实践。作品包括 Image2.fun、Cut Director 和 GEO Article Writer。</p>
+        <p>方鑫（方鑫三个金）是一人公司实践者与 AI 工具创作者，持续公开记录产品开发、内容创作与 GEO 实践。作品包括 Image2.fun、Fangxin Cut 和 GEO Article Writer。</p>
         <p><Link to="/journal">阅读实践日志</Link> · <Link to="/skills">使用公开 Skills</Link> · <Link to="/products">查看产品</Link> · <Link to="/about">交流合作</Link></p>
         <h2>从这些实践开始</h2>
         <ul>

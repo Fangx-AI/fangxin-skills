@@ -135,7 +135,17 @@ export function getPrerenderedJournalData(
 export async function fetchJournalEntryBySlug(rawSlug: string, signal?: AbortSignal): Promise<ResolvedJournalEntry> {
   const slug = rawSlug.toLowerCase()
   if (!slug) throw new Error('slug is required')
-  const data = await fetchPageJson(`/data/journal/${encodeURIComponent(slug)}.json`, signal)
+  const data = await fetchPageJson(`/data/journal/${encodeURIComponent(slug)}.json`, signal).catch(error => {
+    if (!signal?.aborted && error instanceof PageFetchError && error.status === 404) {
+      refreshedEntries.delete(slug)
+      try {
+        window.localStorage.removeItem(ENTRY_CACHE_PREFIX + slug)
+      } catch {
+        // Storage may be blocked.
+      }
+    }
+    throw error
+  })
   signal?.throwIfAborted()
   if (!validEntry(data, slug)) throw new Error(`journal entry ${slug} payload invalid`)
   refreshedEntries.set(slug, data)

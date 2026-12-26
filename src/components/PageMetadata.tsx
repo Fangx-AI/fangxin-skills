@@ -3,7 +3,9 @@ import { useLocation, useMatch } from 'react-router-dom'
 import type { ResolvedJournalEntry } from '../types/journal'
 import { getDisplayJournalTitle } from '../utils/journal'
 
-const origin = 'https://fxin.cc'
+// Keep the public origin baked into the prerendered page when navigating.
+const origin = typeof document === 'undefined' ? 'https://fxin.cc' :
+  new URL(document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href || 'https://fxin.cc').origin
 
 // Keep these in sync with the static page heads in prerender-pages.mjs.
 const pages: Record<string, [string, string]> = {

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import test from 'node:test'
+import { python } from './python.mjs'
 
 const exec = promisify(execFile)
 const node = (...args) => exec(process.execPath, args, { timeout: 30000 })
@@ -63,7 +64,7 @@ test('writer accepts sample and rejects a banned term', async () => {
 test('offline export and published diagnosis stay reproducible', async t => {
   const out = await mkdtemp(join(tmpdir(), 'douyin-test-'))
   t.after(() => rm(out, { recursive: true, force: true }))
-  await exec(process.env.PYTHON || 'python', ['skills/douyin-get/scripts/douyin_get.py', '--demo', '--out', out])
+  await exec(python(), ['-X', 'utf8', 'skills/douyin-get/scripts/douyin_get.py', '--demo', '--out', out])
   const { stdout } = await node(diagnose, out)
   assert.match(stdout, /#剪辑 \| 8 \| 287 \| 289/)
   assert.match(stdout, /#拍摄 \| 8 \| 520 \| 52/)
