@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { JournalIndexEntry } from '../types/journal'
 import {
@@ -35,42 +35,22 @@ function getWeekDateRange(entries: JournalIndexEntry[], weekNumber: number) {
 }
 
 export function Journal({ initialEntries }: { initialEntries?: JournalIndexEntry[] } = {}) {
-  const [entries, setEntries] = useState<JournalIndexEntry[]>(
-    () => initialEntries ?? getCachedJournalIndex(),
-  )
-  const [loading, setLoading] = useState(entries.length === 0)
-  const [loadError, setLoadError] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    const cached = getCachedJournalIndex()
-    if (cached.length > 0) {
-      setEntries(cached)
-      setLoading(false)
-    } else {
-      setLoading(true)
-    }
-
-    try {
-      const fresh = await fetchLatestJournalIndex()
-      setEntries(fresh)
-      setLoadError(null)
-    } catch {
-      if (cached.length === 0) {
-        setLoadError('日志加载失败,请检查网络后重试。')
-      }
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const [entries, setEntries] = useState(() => getCachedJournalIndex(initialEntries))
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    const previousTitle = document.title
-    document.title = '日志 · 方鑫三个金'
-    void load()
-    return () => {
-      document.title = previousTitle
-    }
-  }, [load])
+    const controller = new AbortController()
+    const { signal } = controller
+    fetchLatestJournalIndex(signal)
+      .then((fresh) => {
+        if (!signal.aborted) setEntries(fresh)
+      })
+      .catch(() => {
+        if (!signal.aborted) setFailed(true)
+      })
+    return () => controller.abort()
+  }, [attempt])
 
   return (
     <div className="reading-column py-12 sm:py-16 md:py-20">
@@ -81,16 +61,16 @@ export function Journal({ initialEntries }: { initialEntries?: JournalIndexEntry
         把每一天的所做、所想、所踩的坑都写下来。
       </p>
 
-      {loading && entries.length === 0 ? (
+      {!failed && entries.length === 0 ? (
         <ListSkeleton />
-      ) : loadError && entries.length === 0 ? (
+      ) : entries.length === 0 ? (
         <div className="text-center py-10">
           <p className="text-sm mb-4" style={{ color: 'var(--color-text-2)' }}>
-            {loadError}
+            日志加载失败，请检查网络后重试。
           </p>
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => { setFailed(false); setAttempt(value => value + 1) }}
             className="text-sm underline underline-offset-4"
             style={{ color: 'var(--color-text)' }}
           >

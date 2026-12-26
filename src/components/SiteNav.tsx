@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { NavLink } from 'react-router-dom'
 import { Menu, X } from '../icons'
 
 const NAV_ITEMS = [
@@ -12,17 +12,17 @@ const NAV_ITEMS = [
 
 export function SiteNav() {
   const [open, setOpen] = useState(false)
-  const location = useLocation()
+  const toggle = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    setOpen(false)
-  }, [location.pathname])
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return
+    if (!open) return
     const original = document.body.style.overflow
-    if (open) document.body.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    const desktop = window.matchMedia('(min-width: 48rem)')
+    const close = () => setOpen(false)
+    desktop.addEventListener('change', close)
     return () => {
+      desktop.removeEventListener('change', close)
       document.body.style.overflow = original
     }
   }, [open])
@@ -30,6 +30,15 @@ export function SiteNav() {
   return (
     <header
       className="ui-sans"
+      onKeyDown={event => {
+        if (open && event.key === 'Escape') {
+          setOpen(false)
+          toggle.current?.focus()
+        }
+      }}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
       style={{
         background: 'var(--color-surface-soft)',
         borderBottom: '1px solid var(--color-divider)',
@@ -65,11 +74,13 @@ export function SiteNav() {
         </nav>
 
         <button
+          ref={toggle}
           type="button"
           className="md:hidden inline-flex items-center justify-center w-9 h-9 -mr-2"
           onClick={() => setOpen((o) => !o)}
           aria-label={open ? '关闭菜单' : '打开菜单'}
           aria-expanded={open}
+          aria-controls={open ? 'mobile-nav' : undefined}
           style={{ color: 'var(--color-text)' }}
         >
           {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -78,6 +89,7 @@ export function SiteNav() {
 
       {open && (
         <nav
+          id="mobile-nav"
           className="md:hidden ui-sans"
           style={{
             borderTop: '1px solid var(--color-divider)',
@@ -89,6 +101,7 @@ export function SiteNav() {
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
+                onClick={() => setOpen(false)}
                 to={item.to}
                 end={item.to === '/'}
                 className={({ isActive }) => `nav-link${isActive ? ' nav-link--active' : ''}`}
@@ -112,8 +125,14 @@ export function SiteNav() {
           transition: border-color 150ms ease, color 150ms ease;
         }
         .nav-link:hover,
+        .nav-link:focus-visible,
         .nav-link--active {
           border-bottom-color: var(--color-divider-strong);
+        }
+        .nav-link:focus-visible,
+        button[aria-expanded]:focus-visible {
+          outline: 2px solid var(--color-text);
+          outline-offset: 4px;
         }
       `}</style>
     </header>

@@ -1,28 +1,15 @@
-import type {
-  JournalEntry,
-  JournalIndexEntry,
-  ResolvedJournalEntry,
-} from '../types/journal'
-import { resolveJournalEntries } from './journal'
+import type { JournalIndexEntry, ResolvedJournalEntry } from '../types/journal'
 
 declare const __BUILD_STAMP__: string
 
-const FETCH_TIMEOUT_MS = 10000
-
-// URL-level cache buster. Every deploy → new BUILD_STAMP → different URL,
-// which forces every caching layer (browser, EdgeOne CDN, transparent
-// proxies) to fetch from origin. `Cache-Control: no-cache` alone is not
-// reliable here because some intermediate CDNs serve from edge cache
-// regardless of client revalidation hints.
 const BUILD_STAMP = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : 'dev'
+const INDEX_CACHE_KEY = 'fxin-journal-index-v2'
+const ENTRY_CACHE_PREFIX = 'fxin-journal-entry-v2:'
 
-const INDEX_CACHE_KEY = 'fxin-journal-index-v1'
-const ENTRY_CACHE_PREFIX = 'fxin-journal-entry-v1:'
-
-// Legacy cache key used while the journal data shipped as a single 200KB
-// array. Cleared on first new load so users don't keep stale full payloads in
-// localStorage forever.
-const LEGACY_FULL_CACHE_KEY = 'fxin-journal-entries-v1'
+// Successful refreshes in this tab take precedence on history navigation.
+// On the initial hydration, the embedded HTML always wins over localStorage.
+let refreshedIndex: JournalIndexEntry[] | undefined
+const refreshedEntries = new Map<string, ResolvedJournalEntry>()
 
 export interface PrerenderedJournalData {
   slug: string
@@ -36,116 +23,110 @@ declare global {
   }
 }
 
-function isBrowser() {
-  return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
-}
-
-function purgeLegacyCache() {
-  if (!isBrowser()) return
-  try {
-    window.localStorage.removeItem(LEGACY_FULL_CACHE_KEY)
-  } catch {
-    // ignore
-  }
-}
-
-function readJsonFromCache<T>(key: string): T | null {
-  if (!isBrowser()) return null
+// One slot per resource, regardless of the number of deployments.
+function readCache(key: string): unknown {
+  if (typeof window === 'undefined') return
   try {
     const raw = window.localStorage.getItem(key)
-    if (!raw) return null
-    return JSON.parse(raw) as T
+    if (!raw) return
+    const cached = JSON.parse(raw)
+    if (cached?.build === BUILD_STAMP) return cached.data
   } catch {
-    return null
+    // Storage access itself can throw, including in a sandboxed frame.
   }
 }
 
-function writeJsonToCache(key: string, value: unknown) {
-  if (!isBrowser()) return
+function writeCache(key: string, data: unknown) {
+  if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(key, JSON.stringify(value))
+    window.localStorage.setItem(key, JSON.stringify({ build: BUILD_STAMP, data }))
+    window.localStorage.removeItem(key.replace('-v2', '-v1'))
+    if (key === INDEX_CACHE_KEY) window.localStorage.removeItem('fxin-journal-entries-v1')
   } catch {
-    // Quota or private mode; safe to ignore.
+    // Storage is optional. The current tab can still use its in-memory copy.
   }
 }
 
-async function fetchJsonWithTimeout<T>(url: string): Promise<T> {
+function validListing(value: unknown): value is JournalIndexEntry {
+  if (!value || typeof value !== 'object') return false
+  const item = value as JournalIndexEntry
+  return typeof item.slug === 'string' && /^[a-z0-9-]+$/.test(item.slug) &&
+    typeof item.title === 'string' && !!item.title.trim() &&
+    (typeof item.day === 'string' || typeof item.day === 'number') &&
+    typeof item.summary === 'string' &&
+    (item.displayTitle === undefined || typeof item.displayTitle === 'string') &&
+    (item.publishedAt === undefined || typeof item.publishedAt === 'string')
+}
+
+function validIndex(data: unknown): data is JournalIndexEntry[] {
+  return Array.isArray(data) && data.length > 0 && data.every(validListing)
+}
+
+function validEntry(value: unknown, slug: string): value is ResolvedJournalEntry {
+  if (!validListing(value) || value.slug !== slug) return false
+  const item = value as ResolvedJournalEntry
+  return typeof item.content === 'string' && !!item.content.trim() &&
+    Array.isArray(item.tags) && item.tags.every(tag => typeof tag === 'string') &&
+    (item.images === undefined ||
+      (Array.isArray(item.images) && item.images.every(src => typeof src === 'string')))
+}
+
+// The build query invalidates intermediary caches. Revalidate even within a build.
+export async function fetchPageJson(path: string, signal?: AbortSignal): Promise<unknown> {
   const controller = new AbortController()
-  const timeout = isBrowser()
-    ? window.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
-    : null
+  const abort = () => controller.abort()
+  signal?.throwIfAborted()
+  signal?.addEventListener('abort', abort, { once: true })
+  const timeout = setTimeout(abort, 10000)
   try {
-    // `no-cache` here means: ALWAYS revalidate against the origin via
-    // If-None-Match (ETag), even when Cache-Control max-age has not expired.
-    // Server returns 304 when nothing changed (zero bytes transferred), and
-    // 200 with fresh JSON when we publish new entries. Without this, the
-    // browser would honor the 10-minute max-age and silently serve a stale
-    // index for up to 10 minutes after every publish.
-    const response = await fetch(url, {
+    const response = await fetch(`${path}?v=${BUILD_STAMP}`, {
       cache: 'no-cache',
       signal: controller.signal,
     })
-    if (!response.ok) {
-      throw new Error(`Fetch ${url} failed: ${response.status}`)
-    }
-    return (await response.json()) as T
+    if (!response.ok) throw new Error(`Fetch ${path} failed: ${response.status}`)
+    const data: unknown = await response.json()
+    controller.signal.throwIfAborted()
+    return data
   } finally {
-    if (timeout !== null) window.clearTimeout(timeout)
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort', abort)
   }
 }
 
-// ---------- Index (lightweight list) ----------
-
-export function getCachedJournalIndex(): JournalIndexEntry[] {
-  const cached = readJsonFromCache<JournalIndexEntry[]>(INDEX_CACHE_KEY)
-  if (!Array.isArray(cached) || cached.length === 0) return []
-  return cached
+export function getCachedJournalIndex(initial?: JournalIndexEntry[]): JournalIndexEntry[] {
+  if (refreshedIndex) return refreshedIndex
+  if (validIndex(initial)) return initial
+  const cached = readCache(INDEX_CACHE_KEY)
+  return validIndex(cached) ? cached : []
 }
 
-export async function fetchLatestJournalIndex(): Promise<JournalIndexEntry[]> {
-  purgeLegacyCache()
-  const data = await fetchJsonWithTimeout<unknown>(
-    `/data/journal-index.json?v=${BUILD_STAMP}`,
-  )
-  if (!Array.isArray(data) || data.length === 0) {
-    throw new Error('journal-index payload empty or invalid')
-  }
-  const entries = data as JournalIndexEntry[]
-  writeJsonToCache(INDEX_CACHE_KEY, entries)
-  return entries
+export async function fetchLatestJournalIndex(signal?: AbortSignal): Promise<JournalIndexEntry[]> {
+  const data = await fetchPageJson('/data/journal-index.json', signal)
+  signal?.throwIfAborted()
+  if (!validIndex(data)) throw new Error('journal-index payload empty or invalid')
+  refreshedIndex = data
+  writeCache(INDEX_CACHE_KEY, data)
+  return data
 }
 
-// ---------- Single entry detail (lazy) ----------
-
-function entryCacheKey(slug: string) {
-  return `${ENTRY_CACHE_PREFIX}${slug}`
+export function getCachedJournalEntry(slug: string, initial?: ResolvedJournalEntry): ResolvedJournalEntry | null {
+  const entry = refreshedEntries.get(slug) ?? initial ?? readCache(ENTRY_CACHE_PREFIX + slug)
+  return validEntry(entry, slug) ? entry : null
 }
 
-export function getCachedJournalEntry(slug: string): ResolvedJournalEntry | null {
-  if (!slug) return null
-  const cached = readJsonFromCache<JournalEntry>(entryCacheKey(slug))
-  if (!cached || typeof cached !== 'object') return null
-  // Resolve in case the cached payload pre-dates the slug field guarantee.
-  const [resolved] = resolveJournalEntries([cached])
-  return resolved ?? null
+export function getPrerenderedJournalData(
+  slug: string, prerenderData?: PrerenderedJournalData,
+): PrerenderedJournalData | null {
+  const data = prerenderData ?? (typeof window !== 'undefined' ? window.__PRERENDERED_JOURNAL__ : undefined)
+  return data?.slug === slug && validEntry(data.entry, slug) ? data : null
 }
 
-export function getPrerenderedJournalData(slug: string): PrerenderedJournalData | null {
-  if (!isBrowser()) return null
-  const data = window.__PRERENDERED_JOURNAL__
-  return data?.slug === slug ? data : null
-}
-
-export async function fetchJournalEntryBySlug(slug: string): Promise<ResolvedJournalEntry> {
+export async function fetchJournalEntryBySlug(slug: string, signal?: AbortSignal): Promise<ResolvedJournalEntry> {
   if (!slug) throw new Error('slug is required')
-  const data = await fetchJsonWithTimeout<JournalEntry>(
-    `/data/journal/${encodeURIComponent(slug)}.json?v=${BUILD_STAMP}`,
-  )
-  if (!data || typeof data !== 'object' || !data.title) {
-    throw new Error(`journal entry ${slug} payload invalid`)
-  }
-  writeJsonToCache(entryCacheKey(slug), data)
-  const [resolved] = resolveJournalEntries([data])
-  if (!resolved) throw new Error(`journal entry ${slug} could not be resolved`)
-  return resolved
+  const data = await fetchPageJson(`/data/journal/${encodeURIComponent(slug)}.json`, signal)
+  signal?.throwIfAborted()
+  if (!validEntry(data, slug)) throw new Error(`journal entry ${slug} payload invalid`)
+  refreshedEntries.set(slug, data)
+  writeCache(ENTRY_CACHE_PREFIX + slug, data)
+  return data
 }

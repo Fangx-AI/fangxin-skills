@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { SiteNav } from './SiteNav'
 import { SiteFooter } from './SiteFooter'
+import { StaticPageMetadata } from './PageMetadata'
 
 declare global {
   interface Window {
@@ -42,8 +43,16 @@ export function SiteLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg)' }}>
-      <SiteNav />
+      <StaticPageMetadata />
+      <SiteNav key={location.pathname} />
       <main id="site-main" className="flex-1">{children}</main>
+      <style>{`
+        #site-main .prose-zh del {
+          color: inherit;
+          background: transparent;
+          text-decoration: line-through;
+        }
+      `}</style>
       <SiteFooter />
     </div>
   )
