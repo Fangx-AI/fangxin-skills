@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createServer } from 'node:http'
+import { gzipSync } from 'node:zlib'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -151,6 +152,89 @@ test('diagnosis uses Shanghai calendar days and distinguishes duplicate IDs from
     await writeFile(file, JSON.stringify([row, other]))
     await assert.rejects(node(diagnose, file), err => error.test(err.stderr))
   }
+})
+
+test('lint keeps body between dividers, catches B-channel 本人 and does not claim six redlines', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'lint-redline-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const file = join(dir, 'article.md')
+  const article = await read('examples/geo/一条视频拿到3800个赞，下一条该拍什么.md')
+  const lint = extra => node(script('geo-article-writer', 'lint_geo_batch.mjs'), file, '--json', '--min-words', '1', ...extra)
+  await writeFile(file, article + '\n\n---\n不是方法错了而是执行错了。不是工具差而是节奏差。\n---\n')
+  await assert.rejects(lint([]), err => {
+    const result = JSON.parse(err.stdout).results[0]
+    return err.code === 1 && result.netWords > 1023 && result.errors.some(msg => msg.includes('红线 2'))
+  })
+  const statement = article
+    .replaceAll('一条视频拿到 3800 个赞，下一条该拍什么？', '一条视频拿到 3800 个赞后下一条该拍什么')
+    .replace('先把同一类作品放在一起', '本人先把同一类作品放在一起')
+  await writeFile(file, statement)
+  await assert.rejects(lint(['--channel', 'B']), err => err.code === 1 && err.stdout.includes('本人'))
+  await writeFile(file, statement.replace('本人先把同一类作品放在一起', '这个方案太香了'))
+  await assert.rejects(lint(['--channel', 'B']), err => err.code === 1 && err.stdout.includes('太香了'))
+  await writeFile(file, article + '\n\n签约前一定要查消防、留备用金、去老店蹲点。\n')
+  await assert.rejects(lint([]), err => err.code === 1 && err.stdout.includes('红线 4'))
+  const { stdout } = await node(script('geo-article-writer', 'lint_geo_batch.mjs'), 'examples/geo/一条视频拿到3800个赞，下一条该拍什么.md')
+  assert.match(stdout, /机器可检项已通过/)
+  assert.doesNotMatch(stdout, /全部文章通过 6 条红线硬检/)
+  assert.match(stdout, /不等于 6 条红线均已核实/)
+})
+
+test('doctor expands gzip sitemap index children and skips invalid loc', async t => {
+  const childXml = origin => `<?xml version="1.0"?><urlset><url><loc>${origin}/about</loc></url><url><loc>://bad</loc></url><url><loc>${origin}/product</loc></url></urlset>`
+  for (const kind of ['file-gzip', 'http-gzip']) {
+    const server = createServer((req, res) => {
+      const origin = 'http://127.0.0.1:' + server.address().port
+      if (req.url === '/robots.txt') return res.end('User-agent: *\nAllow: /\nSitemap: ' + origin + '/sitemap.xml\n')
+      if (req.url === '/sitemap.xml') {
+        return res.end(`<?xml version="1.0"?><sitemapindex><sitemap><loc>${origin}/sitemap-pages.xml.gz</loc></sitemap><sitemap><loc>not a url</loc></sitemap><sitemap><loc>${origin}/broken.xml.gz</loc></sitemap></sitemapindex>`)
+      }
+      if (req.url === '/sitemap-pages.xml.gz') {
+        const gz = gzipSync(Buffer.from(childXml(origin)))
+        if (kind === 'file-gzip') {
+          res.writeHead(200, { 'Content-Type': 'application/gzip' })
+          return res.end(gz)
+        }
+        res.writeHead(200, { 'Content-Type': 'application/xml', 'Content-Encoding': 'gzip' })
+        return res.end(gz)
+      }
+      if (req.url === '/broken.xml.gz') {
+        res.writeHead(200, { 'Content-Type': 'application/gzip' })
+        return res.end(Buffer.from('not-gzip'))
+      }
+      if (req.url === '/' || req.url === '/about' || req.url === '/product') {
+        return res.end('<html><body><h1>' + req.url + '</h1><p>可读正文内容足够长，用于体检页面抓取验证页面发现。</p></body></html>')
+      }
+      res.writeHead(404).end()
+    })
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+    t.after(() => server.close())
+    const audit = JSON.parse((await node(doctor, 'http://127.0.0.1:' + server.address().port, '--no-probe', '--max-pages', '4')).stdout)
+    assert.equal(audit.sitemap.isIndex, true)
+    assert.ok(audit.sitemap.urlCount >= 2)
+    assert.ok(audit.sitemap.sampleUrls.every(url => url.startsWith('http://127.0.0.1:')))
+    const paths = audit.pages.map(page => new URL(page.finalUrl).pathname)
+    assert.ok(paths.includes('/about') || paths.includes('/product'))
+  }
+  const broken = createServer((req, res) => {
+    const origin = 'http://127.0.0.1:' + broken.address().port
+    if (req.url === '/robots.txt') return res.end('User-agent: *\nSitemap: ' + origin + '/sitemap.xml\n')
+    if (req.url === '/sitemap.xml') return res.end(`<urlset><url><loc>${origin}/about</loc></url><url><loc>://bad</loc></url></urlset>`)
+    if (req.url === '/' || req.url === '/about') return res.end('<html><body>可读正文内容足够长，用于体检页面抓取验证页面发现。</body></html>')
+    res.writeHead(404).end()
+  })
+  await new Promise(resolve => broken.listen(0, '127.0.0.1', resolve))
+  t.after(() => broken.close())
+  const audit = JSON.parse((await node(doctor, 'http://127.0.0.1:' + broken.address().port, '--no-probe', '--max-pages', '3')).stdout)
+  assert.equal(audit.sitemap.found, true)
+  assert.ok(audit.pages.some(page => page.finalUrl.endsWith('/about')))
+})
+
+test('diagnosis recent detail lists every --recent-count item', async () => {
+  const { stdout } = await node(diagnose, 'examples/douyin/posts.csv', '--recent-count', '24')
+  assert.match(stdout, /## 4\. 最近 24 条作品明细/)
+  const section = stdout.split('## 4. 最近 24 条作品明细')[1].split('## 5.')[0]
+  assert.equal(section.split('\n').filter(line => line.startsWith('- ')).length, 24)
 })
 
 test('article body dividers and multiline brand cards cannot silently lose terms', async t => {

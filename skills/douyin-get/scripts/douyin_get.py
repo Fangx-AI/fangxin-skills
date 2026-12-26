@@ -30,6 +30,7 @@ from typing import Any
 
 TZ_CN = dt.timezone(dt.timedelta(hours=8))
 DEFAULT_DTK_URL = os.environ.get("DTK_BASE_URL", "http://127.0.0.1:80").rstrip("/")
+EMPTY_SPEECH = "（无有效口播语音）"
 
 
 def find_default_model_dir() -> str:
@@ -402,10 +403,14 @@ def transcribe_records(
         cache_file = t_dir / f"{vid}.txt"
         if cache_file.is_file():
             cached = cache_file.read_text(encoding="utf-8").strip()
-            if cached and cached != "（无有效口播语音）":
+            if cached:
                 rec["_text"] = cached
-                done_count += 1
-                print(f"  [{idx}/{len(records)}] 命中断点缓存：{rec['title'][:28]}")
+                if cached == EMPTY_SPEECH:
+                    empty_count += 1
+                    print(f"  [{idx}/{len(records)}] 命中断点缓存（无有效口播）：{rec['title'][:28]}")
+                else:
+                    done_count += 1
+                    print(f"  [{idx}/{len(records)}] 命中断点缓存：{rec['title'][:28]}")
                 continue
 
         if asr_engine is None:
@@ -434,17 +439,17 @@ def transcribe_records(
                 download_file(media_url, media_path)
                 extract_wav(media_path, wav_path)
                 text = asr_engine.transcribe_wav(wav_path)
+                result_text = text if text else EMPTY_SPEECH
+                pending = cache_file.with_suffix(".tmp")
+                pending.write_text(result_text, encoding="utf-8")
+                pending.replace(cache_file)
+                rec["_text"] = result_text
                 if text:
-                    rec["_text"] = text
                     done_count += 1
                     print(f"  [{idx}/{len(records)}] 转写完成（{len(text)} 字）：{rec['title'][:28]}")
                 else:
-                    rec["_text"] = "（无有效口播语音）"
                     empty_count += 1
                     print(f"  [{idx}/{len(records)}] 无有效口播语音：{rec['title'][:28]}")
-                pending = cache_file.with_suffix(".tmp")
-                pending.write_text(rec["_text"], encoding="utf-8")
-                pending.replace(cache_file)
             except Exception as exc:
                 rec["_text"] = ""
                 failed_count += 1

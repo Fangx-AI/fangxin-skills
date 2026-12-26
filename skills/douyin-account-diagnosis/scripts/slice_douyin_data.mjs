@@ -738,7 +738,7 @@ function renderMarkdown(report) {
   if (recentCountWindow.items.length === 0) {
     lines.push("- 无作品记录。");
   } else {
-    for (const v of recentCountWindow.items.slice(0, 20)) {
+    for (const v of recentCountWindow.items) {
       lines.push(`- ${v.date} ｜ 赞 ${v.digg} / 藏 ${v.collect} / 评 ${v.comment} / 转 ${v.share} ｜ ${v.title}`);
     }
   }

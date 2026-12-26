@@ -10,7 +10,7 @@
   - **国内外市场分流**：面向国内用户的站点优先看 `Baiduspider`、`Bytespider`；面向海外/英文市场优先看 `OAI-SearchBot`、`PerplexityBot`（如海外站主动屏蔽 `Baiduspider`，不判 P0，仅作客观说明）；
   - **区分网络抖动与 WAF 拦截**：若 `networkError: true`（`status: 0` 超时或连接中断），标为「探测网络抖动，建议复测确认」，不直接下 WAF 封禁结论；
 - **响应速度与假 200**：首页或核心页首字节耗时 `ttfbMs > 2500ms` 易触发 AI 联网爬虫超时丢弃 → **P1**；随机不存在路径返回 `200` + HTML（`soft404.detected: true`）易导致爬虫把无效 URL 当重复首页抓取 → **P1**；
-- **索引辅助**：是否缺少 `robots.txt`、`sitemap.xml`（支持 Sitemap Index 展开核验）或核心业务页内链 → **P1**。
+- **索引辅助**：是否缺少 `robots.txt`、`sitemap.xml`（支持 Sitemap Index 展开核验，含 `.xml.gz` 真 gzip 与 HTTP 解压后的 XML；无效 URL 跳过）或核心业务页内链 → **P1**。
 
 ### 维度 2：实体对齐与消歧完整度（决定 AI 认不认得出你是谁）
 结合 `visibleTextPreview`、`footerTextPreview` 与展开后的 `jsonLd` 做语义核对（不依赖死板正则），检查官网是否说清且跨页一致：
