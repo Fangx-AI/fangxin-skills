@@ -67,6 +67,31 @@ test('same build can read cached data, a new build cannot reuse it', async () =>
   assert.deepEqual(nextBuild.getCachedJournalIndex(), [])
 })
 
+test('mixed case route uses the canonical prerender, JSON path and cache', async () => {
+  const entry = { ...a, day: 72, slug: 'day-72' }
+  const prerenderData = { slug: entry.slug, entry, index: [entry] }
+  const html = renderToString(createElement(StaticRouter, { location: '/journal/Day-72' },
+    createElement(Routes, null, createElement(Route, {
+      path: '/journal/:slug', element: createElement(JournalDetail, { prerenderData }),
+    }))))
+  assert.match(html, /Body A/)
+  globalThis.fetch = async (url) => {
+    assert.match(url, /^\/data\/journal\/day-72\.json\?v=/)
+    return Response.json(entry)
+  }
+  assert.deepEqual(await journal.fetchJournalEntryBySlug('Day-72'), entry)
+  assert.deepEqual(journal.getCachedJournalEntry('DAY-72'), entry)
+})
+
+test('404 is distinguishable from unavailable server and offline errors', async () => {
+  for (const status of [404, 503]) {
+    globalThis.fetch = async () => new Response(null, { status })
+    await assert.rejects(journal.fetchJournalEntryBySlug(a.slug), { status })
+  }
+  globalThis.fetch = async () => { throw new TypeError('offline') }
+  await assert.rejects(journal.fetchJournalEntryBySlug(a.slug), TypeError)
+})
+
 test('hydrate from matching HTML, then prefer a successful refresh on history return', async () => {
   await journal.fetchJournalEntryBySlug(a.slug)
   await journal.fetchLatestJournalIndex()

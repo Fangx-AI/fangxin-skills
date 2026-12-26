@@ -10,6 +10,7 @@ import {
   getCachedJournalEntry,
   getCachedJournalIndex,
   getPrerenderedJournalData,
+  PageFetchError,
   type PrerenderedJournalData,
 } from '../utils/journalLoader'
 
@@ -58,7 +59,8 @@ export function JournalDetail({
 }: {
   prerenderData?: PrerenderedJournalData
 } = {}) {
-  const { slug = '' } = useParams()
+  const { slug: rawSlug = '' } = useParams()
+  const slug = rawSlug.toLowerCase()
   const initial = getPrerenderedJournalData(slug, prerenderData)
   return <Article key={slug} slug={slug} initial={initial} />
 }
@@ -67,7 +69,7 @@ export function JournalDetail({
 function Article({ slug, initial }: { slug: string; initial: PrerenderedJournalData | null }) {
   const [index, setIndex] = useState<JournalIndexEntry[]>(() => getCachedJournalIndex(initial?.index))
   const [entry, setEntry] = useState(() => getCachedJournalEntry(slug, initial?.entry))
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<'missing' | 'unavailable' | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -85,13 +87,15 @@ function Article({ slug, initial }: { slug: string; initial: PrerenderedJournalD
       .then((fresh) => {
         if (!signal.aborted) setEntry(fresh)
       })
-      .catch(() => {
-        if (!signal.aborted) setFailed(true)
+      .catch((error: unknown) => {
+        if (signal.aborted) return
+        setFailure(error instanceof PageFetchError && error.status === 404 ? 'missing' : 'unavailable')
       })
     return () => controller.abort()
   }, [slug, attempt])
 
-  const title = entry ? getDisplayJournalTitle(entry) : failed ? '加载失败' : '加载中'
+  const missing = !entry && failure === 'missing'
+  const title = entry ? getDisplayJournalTitle(entry) : failure ? '加载失败' : '加载中'
   const currentIndexPos = index.findIndex(item => item.slug === slug)
   // Index is sorted newest -> oldest. So `prev` (newer) lives at index-1, `next` (older) at index+1.
   const newerEntry = currentIndexPos > 0 ? index[currentIndexPos - 1] : null
@@ -102,8 +106,8 @@ function Article({ slug, initial }: { slug: string; initial: PrerenderedJournalD
     <article className="reading-column py-10 sm:py-14 md:py-16">
       <PageMetadata
         path={`/journal/${encodeURIComponent(slug)}`}
-        title={`${title} · 日志 · 方鑫三个金`}
-        description={entry?.summary || '一人公司日志详情页'}
+        title={missing ? '日志未找到 · 方鑫三个金' : `${title} · 日志 · 方鑫三个金`}
+        description={missing ? '未找到对应日志。' : entry?.summary || '一人公司日志详情页'}
         entry={entry}
       />
       <Link
@@ -114,7 +118,7 @@ function Article({ slug, initial }: { slug: string; initial: PrerenderedJournalD
         ← 返回日志列表
       </Link>
 
-      {!entry && !failed ? (
+      {!entry && !failure ? (
         <div aria-busy="true" aria-live="polite">
           <div className="skeleton-line" style={{ width: '5rem', height: '0.7rem' }} />
           <div className="skeleton-line" style={{ width: '70%', height: '1.6rem', marginTop: '0.5rem' }} />
@@ -127,11 +131,11 @@ function Article({ slug, initial }: { slug: string; initial: PrerenderedJournalD
       ) : !entry ? (
         <div className="text-center py-10">
           <p role="alert" className="text-sm mb-4" style={{ color: 'var(--color-text-2)' }}>
-            日志详情加载失败，请检查网络后重试。
+            {missing ? '未找到对应日志。' : '日志详情加载失败，请检查网络后重试。'}
           </p>
           <button
             type="button"
-            onClick={() => { setFailed(false); setAttempt(value => value + 1) }}
+            onClick={() => { setFailure(null); setAttempt(value => value + 1) }}
             className="text-sm underline underline-offset-4"
             style={{ color: 'var(--color-text)' }}
           >

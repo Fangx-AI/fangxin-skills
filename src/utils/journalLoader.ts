@@ -71,6 +71,15 @@ function validEntry(value: unknown, slug: string): value is ResolvedJournalEntry
       (Array.isArray(item.images) && item.images.every(src => typeof src === 'string')))
 }
 
+export class PageFetchError extends Error {
+  readonly status: number
+
+  constructor(path: string, status: number) {
+    super(`Fetch ${path} failed: ${status}`)
+    this.status = status
+  }
+}
+
 // The build query invalidates intermediary caches. Revalidate even within a build.
 export async function fetchPageJson(path: string, signal?: AbortSignal): Promise<unknown> {
   const controller = new AbortController()
@@ -83,7 +92,7 @@ export async function fetchPageJson(path: string, signal?: AbortSignal): Promise
       cache: 'no-cache',
       signal: controller.signal,
     })
-    if (!response.ok) throw new Error(`Fetch ${path} failed: ${response.status}`)
+    if (!response.ok) throw new PageFetchError(path, response.status)
     const data: unknown = await response.json()
     controller.signal.throwIfAborted()
     return data
@@ -109,19 +118,22 @@ export async function fetchLatestJournalIndex(signal?: AbortSignal): Promise<Jou
   return data
 }
 
-export function getCachedJournalEntry(slug: string, initial?: ResolvedJournalEntry): ResolvedJournalEntry | null {
+export function getCachedJournalEntry(rawSlug: string, initial?: ResolvedJournalEntry): ResolvedJournalEntry | null {
+  const slug = rawSlug.toLowerCase()
   const entry = refreshedEntries.get(slug) ?? initial ?? readCache(ENTRY_CACHE_PREFIX + slug)
   return validEntry(entry, slug) ? entry : null
 }
 
 export function getPrerenderedJournalData(
-  slug: string, prerenderData?: PrerenderedJournalData,
+  rawSlug: string, prerenderData?: PrerenderedJournalData,
 ): PrerenderedJournalData | null {
+  const slug = rawSlug.toLowerCase()
   const data = prerenderData ?? (typeof window !== 'undefined' ? window.__PRERENDERED_JOURNAL__ : undefined)
   return data?.slug === slug && validEntry(data.entry, slug) ? data : null
 }
 
-export async function fetchJournalEntryBySlug(slug: string, signal?: AbortSignal): Promise<ResolvedJournalEntry> {
+export async function fetchJournalEntryBySlug(rawSlug: string, signal?: AbortSignal): Promise<ResolvedJournalEntry> {
+  const slug = rawSlug.toLowerCase()
   if (!slug) throw new Error('slug is required')
   const data = await fetchPageJson(`/data/journal/${encodeURIComponent(slug)}.json`, signal)
   signal?.throwIfAborted()
