@@ -29,7 +29,8 @@ export function resolveJournalIdentity(entry: Pick<JournalEntry, 'day' | 'slug'>
   }
   const slug = raw.toLowerCase()
   const mismatchedIssue = /^(day|week)-\d+$/.test(slug) && slug !== natural
-  if (permanent ? slug !== permanent : historicalTargets.has(slug) || mismatchedIssue) {
+  const mismatchedShortcut = /^w?[1-9]\d*$/.test(slug) && slug !== String(day).toLowerCase()
+  if (permanent ? slug !== permanent : historicalTargets.has(slug) || mismatchedIssue || mismatchedShortcut) {
     throw new Error(`${natural}: slug ${slug} 与期号不匹配或与历史地址冲突`)
   }
   return { day, slug }

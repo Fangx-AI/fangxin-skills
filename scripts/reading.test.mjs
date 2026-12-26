@@ -92,6 +92,19 @@ test('404 is distinguishable from unavailable server and offline errors', async 
   await assert.rejects(journal.fetchJournalEntryBySlug(a.slug), TypeError)
 })
 
+test('404 evicts both caches while an outage retains the last verified article', async () => {
+  await journal.fetchJournalEntryBySlug(a.slug)
+  for (const status of [503, 404]) {
+    globalThis.fetch = async () => new Response(null, { status })
+    await assert.rejects(journal.fetchJournalEntryBySlug(a.slug), { status })
+    const reopened = await loader('first')
+    for (const context of [journal, reopened]) {
+      assert.deepEqual(context.getCachedJournalEntry(a.slug), status === 404 ? null : a)
+      assert.deepEqual(context.getCachedJournalEntry(a.slug, a), a)
+    }
+  }
+})
+
 test('hydrate from matching HTML, then prefer a successful refresh on history return', async () => {
   await journal.fetchJournalEntryBySlug(a.slug)
   await journal.fetchLatestJournalIndex()

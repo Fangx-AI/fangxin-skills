@@ -122,9 +122,44 @@ test('index, sitemap and docs agree and repeated runs produce identical bytes', 
   for (const slug of slugs) assert.ok(existsSync(file('docs/2026/' + slug + '.md')))
 })
 
-function mockArticle(title, status = 200) {
-  const html = '<h1 id="activity-name">' + title + '</h1><div id="js_content">正文</div><script>'
+function mockArticle(title, status = 200, body = '正文', script = '') {
+  const html = `<h1 id="activity-name">${title}</h1><div id="js_content">${body}</div><script>${script}</script>`
   return 'globalThis.fetch = async () => new Response(' + JSON.stringify(html) + ', {status:' + status + '})'
+}
+
+for (const slug of ['3', 'w3']) {
+  test('reserve legacy short route ' + slug, () => {
+    assert.throws(() => resolveJournalEntries([article(3), article('W3'), article(221, { slug })]), /冲突/)
+  })
+}
+
+for (const [title, day, body, script, publishedAt] of [
+  ['一人公司周报 · No.3 | 本周回顾', 'W3'],
+  ['Monday 3 PM | 会议笔记'],
+  ['Day 3 | 另一个来源'],
+  ['Day 220 | 正文', 220, '<div>first</div><script>skip()</script><p>last</p>'],
+  ['Day 220 | 日期', 220, '正文', "var ct = '1780501566';", '2026-06-03'],
+  ['Day 220 | 日期', 220, '正文', 'var object = 1780501566;'],
+]) {
+  test('import guard ' + title + (script || ''), t => {
+    const daily = article(3, title.includes('另一个来源') ? { sourceUrl: 'https://example.org/old' } : {})
+    const { run, read, write } = fixture(t, [daily, article('w3'), article(220)])
+    const original = read(master)
+    write('fetch.mjs', mockArticle(title, 200, body, script))
+    const result = run('--import', './fetch.mjs', 'add_article.cjs', 'https://example.org/new')
+    if (!day) {
+      assert.equal(result.status, 1)
+      assert.equal(read(master), original)
+      return
+    }
+    assert.equal(result.status, 0, result.stderr)
+    const entries = JSON.parse(read(master))
+    assert.deepEqual(entries[0], daily)
+    const entry = entries.find(e => e.day === day)
+    assert.equal(entry.publishedAt, publishedAt)
+    assert.equal(entry.content, body?.includes('first') ? 'first\nlast' : '正文')
+    assert.equal(entry.sourceUrl, 'https://example.org/new')
+  })
 }
 
 test('failed imports have nonzero exits and never replace the source', t => {
@@ -132,6 +167,7 @@ test('failed imports have nonzero exits and never replace the source', t => {
   const original = read(master)
   for (const mock of [
     mockArticle('Day 4', 503), mockArticle('无期号'), mockArticle(''), mockArticle('Day 25'),
+    mockArticle('Day 3 | Day 4'), mockArticle('No.3 | 未知栏目'), mockArticle('Day 3', 200, '<div>未闭合'),
     mockArticle('Day 4') + '\nimport fs from "node:fs/promises"; import { syncBuiltinESMExports } from "node:module"; fs.rename=async()=>{throw Error("write failed")};syncBuiltinESMExports()',
     'globalThis.fetch = async () => { throw new Error("offline") }',
     'globalThis.fetch = async () => { throw new DOMException("timeout", "TimeoutError") }',

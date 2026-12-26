@@ -10,9 +10,20 @@ if (!ARTICLE_URL) {
 }
 
 function extractContentWithImages(html) {
-  const contentMatch = html.match(/id="js_content"[^>]*>([\s\S]*?)<\/div>\s*<script/);
-  if (!contentMatch) return { text: '', images: [] };
-  const rawHtml = contentMatch[1];
+  // Ignore raw script text and comments before balancing nested article containers.
+  const markup = html.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+  const divs = /<\/?div\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+  let start = 0, depth = 0, rawHtml = '';
+  for (const { 0: tag, index } of markup.matchAll(divs)) {
+    if (/\sid\s*=\s*(["'])js_content\1/i.test(tag)) {
+      if (start) throw new Error('Multiple article bodies');
+      start = index + tag.length;
+      depth = 1;
+    } else if (depth) {
+      depth += tag.startsWith('</') ? -1 : 1;
+      if (!depth) rawHtml = markup.slice(start, index);
+    }
+  }
   const images = [];
   let processed = rawHtml.replace(/<img[^>]*data-src="([^"]+)"[^>]*>/gi, (match, src) => {
     const url = src.replace(/&amp;/g, '&');
@@ -25,6 +36,7 @@ function extractContentWithImages(html) {
     .replace(/<\/p>/gi, '\n\n')
     .replace(/<\/h[1-6]>/gi, '\n\n')
     .replace(/<\/section>/gi, '\n')
+    .replace(/<\/div\s*>/gi, '\n')
     .replace(/<\/li>/gi, '\n')
     .replace(/<[^>]+>/g, '')
     .replace(/&nbsp;/g, ' ')
@@ -67,10 +79,10 @@ function timestampToChinaDate(timestampSeconds) {
 }
 
 function extractPublishedAt(html) {
-  const publishTime = html.match(/var\s+publish_time\s*=\s*"([^"]+)"/)?.[1];
+  const publishTime = html.match(/\bvar\s+publish_time\s*=\s*(["'])(.*?)\1/)?.[2];
   if (publishTime && /^\d{4}-\d{2}-\d{2}/.test(publishTime)) return publishTime.slice(0, 10);
 
-  const timestamp = html.match(/var\s+ct\s*=\s*"?(\d{10})"?/)?.[1] || html.match(/ct\s*=\s*"?(\d{10})"?/)?.[1];
+  const timestamp = html.match(/(?:^|[;>{\n]|\bvar\s+)\s*ct\s*=\s*(["']?)(\d{10})\1(?=\s*[,;<]|\s*$)/m)?.[2];
   return timestamp ? timestampToChinaDate(timestamp) : '';
 }
 
@@ -140,9 +152,18 @@ async function main() {
   const publishedAt = extractPublishedAt(html);
 
   if (!text || !fullTitle) throw new Error('Failed to extract article title or body');
-  const week = fullTitle.match(/周报\s*[|｜]?\s*No\.?\s*(\d+)/i);
-  const issue = fullTitle.match(/(?:Day|No\.?)\s*(\d+)/i);
-  const inferredDay = week ? parseDay('W' + week[1]) : issue ? parseDay(issue[1]) : undefined;
+  const issues = [...fullTitle.matchAll(/(?<![a-z0-9_])(Day|No\.?)\s*(\d+)(?![a-z0-9_]|\.\d)/gi)];
+  if (issues.length > 1) throw new Error('Ambiguous article issue');
+  const [issue] = issues;
+  const prefix = issue ? fullTitle.slice(0, issue.index) : '';
+  const weekly = /周报[\s·|｜:：—-]*$/.test(prefix);
+  if (issue && (/周报/.test(prefix) && !weekly || weekly && /^day$/i.test(issue[1]))) {
+    throw new Error('Ambiguous weekly issue');
+  }
+  if (issue && /^no/i.test(issue[1]) && !weekly && !/(?:日报|纪实|日志|一人公司)[\s·|｜:：—-]*$/.test(prefix)) {
+    throw new Error('Ambiguous issue number');
+  }
+  const inferredDay = issue ? parseDay((weekly ? 'W' : '') + issue[2]) : undefined;
   if (requestedDay !== undefined && inferredDay !== undefined && requestedDay !== inferredDay) {
     throw new Error('Requested issue conflicts with the article title');
   }
@@ -153,9 +174,13 @@ async function main() {
   if (!Array.isArray(entries) || entries.length) validateJournal(entries);
   const existingIdx = entries.findIndex(e => normalizeJournalDay(e.day) === day);
   const existing = entries[existingIdx];
+  for (const source of [existing?.sourceUrl, existing?.source_url]) {
+    if (source && new URL(source).href !== url.href) throw new Error('Existing issue has a different source URL');
+  }
   const entry = {
     ...existing,
     ...resolveJournalIdentity({ day, slug: existing?.slug }),
+    sourceUrl: url.href,
     title: extractShortTitle(fullTitle),
     summary: extractSummary(text),
     content: text,
