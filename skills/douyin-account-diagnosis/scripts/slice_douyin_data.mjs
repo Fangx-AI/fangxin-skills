@@ -256,9 +256,17 @@ function extractHashtags(text) {
 }
 
 function extractIdFromUrl(url) {
-  if (!url || typeof url !== "string") return "";
-  const m = url.match(/video\/(\d{15,22})/);
-  return m ? m[1] : "";
+  if (!url) return "";
+  let link;
+  try {
+    link = new URL(url);
+  } catch {
+    return "";
+  }
+  if (!["http:", "https:"].includes(link.protocol) || link.username || link.password || link.port ||
+      !/^(?:(?:www|m)\.)?(?:douyin|iesdouyin)\.com$/.test(link.hostname)) return "";
+  const match = /^\/(?:share\/)?(?:video|note)\/(\d{15,22})\/?$/.exec(link.pathname);
+  return match?.[1] || "";
 }
 
 function normalizeRecord(raw, transcriptMap, index) {
@@ -266,7 +274,12 @@ function normalizeRecord(raw, transcriptMap, index) {
   let id = String(raw.id ?? raw.aweme_id ?? raw.video_id ?? raw["作品ID"] ?? raw["视频ID"] ?? "").trim();
   const url = String(raw.url ?? raw["链接"] ?? raw["视频链接"] ?? "").trim();
   const urlId = extractIdFromUrl(url);
-  if (urlId && (!id || /000$/.test(id))) {
+  // Excel can display multiple distinct posts with the same rounded ID.
+  // Without an exact link, leave the ID empty so these rows cannot be joined.
+  const scientific = /^[+-]?(?:\d+\.?\d*|\.\d+)e[+-]?\d+$/i.test(id);
+  // Excel can also keep the first 15 digits and zero the rest in a decimal cell.
+  const zeroFilled = urlId.length > 15 && id === urlId.slice(0, 15).padEnd(urlId.length, "0");
+  if (!id || scientific || zeroFilled) {
     id = urlId;
   }
   const title = String(raw.title ?? raw["标题"] ?? raw["标题 / 发布文案"] ?? raw["标题/发布文案"] ?? "").trim();

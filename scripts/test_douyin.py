@@ -85,6 +85,46 @@ class ExportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dg.extract_target(url + "invalid")
 
+    def test_share_text_without_spaces(self):
+        for path in (f"video/{VIDEO}", f"note/{VIDEO}", f"user/MS4wDemo?modal_id={VIDEO}"):
+            with self.subTest(path=path):
+                self.assertEqual(dg.extract_target(f"看https://www.douyin.com/{path}太实用了"),
+                                 ("video_id", VIDEO))
+        with patch.object(dg, "expand_short_url", return_value=("video_id", VIDEO)) as expand:
+            dg.extract_target(f"分享{SHORT}复制链接")
+            expand.assert_called_once_with(SHORT)
+        for path in (f"video/{VIDEO}abc", f"video/{VIDEO}1234"):
+            with self.assertRaises(ValueError):
+                dg.extract_target(f"https://www.douyin.com/{path}看这里")
+
+    def test_invalid_create_time_preserves_last_complete_export(self):
+        old = self.out / "all-videos.json"
+        full = self.out / "all-videos-with-text.json"
+        old.write_bytes(b'[{"id":"old"}]')
+        full.write_bytes(b'[{"id":"old","_text":"keep"}]')
+        for value in (None, 0, "0", -1, True, 1735750800.5, "bad", 1735750800000, 10**50):
+            with self.subTest(value=value):
+                bad = {**ITEM, "create_time": value}
+                self.http_get_json.return_value = page([{**ITEM, "aweme_id": "7000000000000000002"}, bad])
+                self.assertEqual(self.cli("MS4wDemo", "--mode", "meta"), 3)
+                self.http_get_json.return_value = {"data": bad}
+                self.assertEqual(self.cli(VIDEO, "--mode", "meta"), 2)
+                self.assertEqual(old.read_bytes(), b'[{"id":"old"}]')
+                self.assertEqual(full.read_bytes(), b'[{"id":"old","_text":"keep"}]')
+        self.assertFalse(list(self.out.glob("*.csv")))
+        self.assertEqual(dg.normalize_aweme({**ITEM, "create_time": "1735750800"})["date"], "2025-01-02")
+
+    def test_meta_archives_prior_text_snapshots_without_overwriting(self):
+        full = self.out / "all-videos-with-text.json"
+        self.http_get_json.return_value = page([ITEM])
+        snapshots = [b'[{"id":"old","_text":"first"}]', b'[{"id":"old","_text":"second"}]']
+        for snapshot in snapshots:
+            full.write_bytes(snapshot)
+            self.assertEqual(self.cli("MS4wDemo", "--mode", "meta"), 0)
+            self.assertFalse(full.exists())
+        self.assertCountEqual([p.read_bytes() for p in (self.out / "archive").rglob("*.json")], snapshots)
+        self.assertEqual(json.loads(self.diagnose(self.out).stdout)["topDigg"][0]["id"], VIDEO)
+
     def test_demo_refuses_nonempty_directory(self):
         old = self.out / "all-videos.json"
         old.write_text("[]")
