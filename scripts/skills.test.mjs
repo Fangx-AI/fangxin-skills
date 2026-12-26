@@ -74,6 +74,24 @@ test('offline export and published diagnosis stay reproducible', async t => {
   assert.equal((await read(join(out, table))).replaceAll('\r', ''), (await read('examples/douyin/posts.md')).replaceAll('\r', ''))
   const csv = output.find(f => f.endsWith('.csv'))
   assert.equal((await read(join(out, csv))).replaceAll('\r',''), (await read('examples/douyin/posts.csv')).replaceAll('\r',''))
+  const fromCsv = await node(diagnose, join(out, csv))
+  assert.equal(fromCsv.stdout.trim(), stdout.trim(), 'exported CSV and directory reports must agree')
+})
+
+test('combined captions give readable titles without changing explicit titles or hashtags', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'caption-test-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const input = join(dir, 'captions.json')
+  const rows = [
+    { '标题 / 发布文案': '秋播前调试 #灌溉' },
+    { '标题/发布文案': '#酒店 #住宿' },
+    { '标题': '原题 #保留', '文案': '文案 #素材' },
+  ].map((row, i) => ({ ...row, date: '2026-01-0' + (3 - i), digg: 12, collect: 1, comment: 0, share: 0 }))
+  await writeFile(input, JSON.stringify(rows))
+  const items = JSON.parse((await node(diagnose, input, '--json')).stdout).recentWindow.items
+  assert.deepEqual(items.map(item => item.title), ['秋播前调试', '#酒店 #住宿', '原题 #保留'])
+  assert.equal(items[0].desc, '秋播前调试 #灌溉')
+  assert.deepEqual(items[0].tags, ['灌溉'])
 })
 
 test('Douyin CSV aliases preserve measurements and JSON preserves 19-digit IDs', async t => {

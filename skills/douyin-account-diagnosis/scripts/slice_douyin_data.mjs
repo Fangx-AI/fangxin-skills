@@ -282,8 +282,13 @@ function normalizeRecord(raw, transcriptMap, index) {
   if (!id || scientific || zeroFilled) {
     id = urlId;
   }
-  const title = String(raw.title ?? raw["标题"] ?? raw["标题 / 发布文案"] ?? raw["标题/发布文案"] ?? "").trim();
-  const desc = String(raw.desc ?? raw["文案"] ?? raw["描述"] ?? title).trim();
+  const title = String(raw.title ?? raw["标题"] ?? "").trim();
+  // douyin-get exports the full caption in this CSV column. Match the JSON
+  // title without losing hashtags in the description used for analysis.
+  const combined = String(raw["标题 / 发布文案"] ?? raw["标题/发布文案"] ?? "").trim();
+  const desc = String(raw.desc ?? raw["文案"] ?? raw["描述"] ?? (combined || title)).trim();
+  const text = combined || desc;
+  const derivedTitle = text.replace(/#[^\s#]+/g, "").trim() || text || "(无标题)";
   const caption = String(raw.caption ?? raw["话题"] ?? "").trim();
   const ts = parseTimestamp(
     raw.create_time ?? raw.publish_time ?? raw.date ?? raw["发布时间"] ?? raw["发布日期"] ?? raw["日期"]
@@ -305,7 +310,7 @@ function normalizeRecord(raw, transcriptMap, index) {
     create_time: ts,
     date: formatDate(ts),
     month: ts ? formatDate(ts).slice(0, 7) : "unknown",
-    title: title || (desc ? desc.replace(/#[^\s#]+/g, "").trim().slice(0, 40) : "(无标题)"),
+    title: title || Array.from(derivedTitle).slice(0, combined ? 120 : 40).join(""),
     desc,
     tags,
     digg,
