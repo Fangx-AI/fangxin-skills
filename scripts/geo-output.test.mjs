@@ -1,5 +1,6 @@
 import { JOURNAL_ALIASES } from '../src/utils/journal.ts'
 import { readJournalEntries } from './journal-data.mjs'
+import { verifyArticle } from './post-deploy-check.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const read = p => readFileSync('dist/' + p, 'utf8')
@@ -39,6 +40,8 @@ for (const entry of entries) {
   assert.equal(detail.day, entry.day)
   assert.equal(detail.content, entry.content, entry.slug + ': body must stay unchanged')
   const html = read('journal/' + entry.slug + '/index.html')
+  assert.equal(read('journal/' + entry.slug + '.html'), html, entry.slug + ': route variants differ')
+  verifyArticle(entry.slug, html, detail)
   assert.ok(html.includes(origin + '/#person'))
   for (const [heading, level] of Object.entries(detail.headings || {})) {
     const escaped = heading.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#x27;')

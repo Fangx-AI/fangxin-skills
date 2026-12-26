@@ -30,6 +30,7 @@
 - `/journal`：日志列表页。
 - `/journal/:slug`：日志详情页，例如 `/journal/day-103`。
 - `/products`：产品页。
+- `/skills`：技能列表和安装入口。
 - `/about`：联系页。
 
 当前公开网站已经隐藏历史资源页。旧文档里可能还会出现 `/resources`、弹窗预览、资源卡片等描述，这些属于历史遗留，不代表当前前端形态。
@@ -199,7 +200,8 @@ public/data/journal-entries.json
   └── npm run docs:github
       ├── docs/2026/<slug>.md
       ├── docs/assets/<slug>/image-N.*
-      └── README.md
+      ├── README.md
+      └── README.en.md（仅篇数与最新期号）
 ```
 
 源数据到搜索引擎 sitemap：
@@ -342,7 +344,7 @@ npm run content:tool -- journal-template --day 104
 新增条目时要注意：
 
 - `day` 与 `slug` 不要和已有条目冲突。
-- 新日志通常放在数组最前面，列表页按当前 JSON 顺序展示。
+- 生成器按期号倒序排列，周报按周数乘以 7 参与排序，同位时周报在前。第 219 期保留已发布的 `day-218` 地址，`day-219` 会跳转并保留查询参数和锚点。
 - `summary` 不要留空。
 - `content` 不要留空。
 - 图片占位符 `[IMG:0]`、`[IMG:1]` 必须能在 `images` 数组中找到对应 URL。
@@ -350,7 +352,7 @@ npm run content:tool -- journal-template --day 104
 
 ### 7.3 从微信文章导入
 
-项目保留了旧导入脚本：
+导入命令如下。
 
 ```bash
 npm run content:article -- <url> [day_number] [day_label]
@@ -368,7 +370,7 @@ add_article.cjs
 
 - 微信页面可能会反爬或结构变化，导入失败并不罕见。
 - 导入后必须人工检查正文、图片顺序、标题清洗、摘要、标签。
-- 脚本会直接写 JSON 文件，执行前最好确认当前工作区干净。
+- 无法可靠确认期号、来源冲突或抓取失败时，脚本退出并保留主档。成功导入后运行内容校验和各生成命令，复核主档及生成物差异。
 
 ## 8. 前端页面与关键代码说明
 
@@ -395,8 +397,7 @@ src/App.tsx
 职责：
 
 - 配置 BrowserRouter。
-- 定义 `/`、`/journal`、`/journal/:slug`、`/products`、`/about`、404。
-- 对非首页页面做 lazy load。
+- 定义 `/`、`/journal`、`/journal/:slug`、`/products`、`/skills`、`/about`、404 和历史链接的跳转。
 
 ### 8.2 布局与导航
 
@@ -425,6 +426,7 @@ src/components/SiteFooter.tsx
 src/pages/Home.tsx
 src/pages/Journal.tsx
 src/pages/JournalDetail.tsx
+src/pages/Skills.tsx
 src/pages/Products.tsx
 src/pages/About.tsx
 ```
@@ -434,6 +436,7 @@ src/pages/About.tsx
 - `Home.tsx`：首页个人叙述、主视觉图片、站点入口。
 - `Journal.tsx`：日志列表，从 `journal-index.json` 拉取轻量数据。
 - `JournalDetail.tsx`：日志详情，从 `public/data/journal/<slug>.json` 拉取单篇数据。
+- `Skills.tsx`：从 `public/data/skills.json` 获取技能列表，请求失败时保留已有预渲染列表。
 - `Products.tsx`：产品展示。
 - `About.tsx`：联系信息。
 
@@ -491,7 +494,7 @@ src/index.css
 
 ## 9. 构建、发布和部署流程
 
-本节说明操作条件。**本次仅更新说明，未连接生产服务器，未正式上线。** 本地检查、CI 和远端探测都不能证明发布成功。
+本地检查、CI 和远端探测各有不同的覆盖范围。发布成功还需取得目标服务器的确认并核对站点内容。
 
 ### 9.1 构建与配置
 
@@ -522,14 +525,14 @@ src/index.css
 
 1. 命令先执行 `npm run check:release`。`scripts/deploy.mjs` 再检查待打包目录、首页资源、各篇详情页和数据等，拒绝隐藏条目、链接及特殊文件。只使用干净的构建目录。
 2. 本机生成临时压缩包，通过 SSH 输入流传输。`scripts/release_site.py` 持独占锁，在独立目录校验长度、SHA-256 和归档内容。压缩包最多 1 GiB，展开文件合计最多 2 GiB。锁冲突、传输错误或切换前校验失败时，现网目录保持原样。
-3. 记录 `Backup location`。远端原子交换候选目录与站点，旧站留在该路径，**此时访客已可能看到新版本**。本机收到 `READY` 后执行 HTTP 检查，并核对各抽检页面引用的入口 JS 与候选版本一致。通过才发送 `COMMIT`，远端更新 `previous` 并返回 `COMMITTED`。以客户端显示 `Release confirmed` 且退出码为 0 为准。
+3. 记录 `Backup location`。远端原子交换候选目录与站点，旧站留在该路径，**此时访客已可能看到新版本**。本机收到 `READY` 后执行 HTTP 检查，核对入口 JS 和候选目录的 SHA-256 摘要。摘要按顺序覆盖文章索引、技能列表、站点地图、索引首篇和 `day-72` 的详情 JSON，重复的文章只计一次。检查通过才发送 `COMMIT`，远端更新 `previous` 并返回 `COMMITTED`。以客户端显示 `Release confirmed` 且退出码为 0 为准。
 4. 单独执行 `npm run check:postdeploy` 只发 HTTP 请求，无需 SSH。它检查同源响应、状态、类型、非空内容、预渲染元数据、首页脚本和样式、主图、技能数据、robots、llms、索引与 sitemap，并抽查索引首篇和 `day-72` 的页面及 JSON。即使更换检查地址，canonical、og:url 和站点地图中的正式域名仍应为 `https://fxin.cc`。单独检查没有预期入口 JS，不能据此认定指定版本已发布。
 
 ### 9.4 失败、断连和回退
 
 - **切换后校验失败**时客户端发送 `ABORT`。远端在 180 秒内未收到 `COMMIT`、读到断连或提交前更新指针失败时，会尝试换回原目录。`RESTORED` 表示交换已撤销，仍需复核站点。
 - **断连或出现 `Release not confirmed`** 时先停止重试。提交回执可能丢失，也可能恢复失败。等远端进程退出、锁释放，核对站点和打印的备份路径下的 `index.html`、入口 JS、变更内容及 `previous` 指向，再复查对外 HTTP。若无法确认，保留现场和旧目录，由管理员核实后恢复，禁止直接解压覆盖、删除备份或盲目回退。
-- **已确认需要回退**时，先核对私有目录中 `previous` 所指的 `release-*` 存在且是期望版本。获授权后执行 `npm run rollback`。它不重新构建，持锁交换这两个目录并执行同样的在线校验，失败也会尝试换回。成功后指针名称不变，对应目录已装入刚撤下的版本。再次执行会切回去，不能连续执行以逐版回退。
+- **已确认需要回退**时，先核对私有目录中 `previous` 的首行目录名和第二行设备号、inode，确认备份是期望版本。即使现站丢了入口 JS，仍可从完好备份回退。获授权后执行 `npm run rollback`。它不重新构建，持锁交换这两个目录并执行同样的在线校验。失败会尝试换回。成功后删除 `previous`，刚撤下的版本留在原备份位置。再次回退会被拒绝。指针指向的目录身份发生变化时也会拒绝操作。
 - **旧备份**不会自动轮换。首次成功发布前可能没有 `previous`。旧流程的备份及更早的 `release-*` 不会自动成为回退目标。定期检查空间，确认没有操作在进行并核实保留策略后，再由管理员归档或清理无关版本，保留当前可回退版本及所有待排查目录。
 
 ## 10. 本地校验和 CI

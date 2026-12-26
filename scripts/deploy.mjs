@@ -1,102 +1,130 @@
 #!/usr/bin/env node
-import { execSync } from 'node:child_process'
-import { existsSync, readFileSync, statSync, unlinkSync } from 'node:fs'
-import path from 'node:path'
+import { execFileSync, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { createReadStream, existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve, sep } from 'node:path'
+import { createInterface } from 'node:readline'
+import { fileURLToPath } from 'node:url'
+import { readConfig, validateDeploy } from './deploy-config.mjs'
+import { checkSite, homeAssets, verifyArticle, verifyJournal } from './post-deploy-check.mjs'
 
-function loadLocalEnv() {
-  for (const file of ['.env.local', '.env']) {
-    if (!existsSync(file)) continue
-
-    const content = readFileSync(file, 'utf8')
-    for (const line of content.split(/\r?\n/)) {
-      const trimmed = line.trim()
-      if (!trimmed || trimmed.startsWith('#')) continue
-
-      const eqIndex = trimmed.indexOf('=')
-      if (eqIndex === -1) continue
-
-      const key = trimmed.slice(0, eqIndex).trim()
-      const value = trimmed
-        .slice(eqIndex + 1)
-        .trim()
-        .replace(/^['"]|['"]$/g, '')
-
-      if (key && process.env[key] === undefined) process.env[key] = value
+export function preflight(root) {
+  root = resolve(root)
+  const check = directory => {
+    if (lstatSync(directory).isSymbolicLink()) throw new Error('Links are not allowed in dist')
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (entry.name.startsWith('.') || (!entry.isFile() && !entry.isDirectory())) {
+        throw new Error('Unexpected file in dist: ' + entry.name)
+      }
+      if (entry.isDirectory()) check(join(directory, entry.name))
     }
   }
-}
-
-function requiredEnv(name) {
-  const value = process.env[name]
-  if (!value) {
-    console.error(`Missing required environment variable: ${name}`)
-    process.exit(1)
+  check(root)
+  const html = readFileSync(join(root, 'index.html'), 'utf8')
+  const refs = homeAssets(html)
+  if (!refs.some(p => p.startsWith('/assets/') && p.endsWith('.js')) ||
+      !refs.some(p => p.endsWith('.css'))) throw new Error('Missing application bundle or styles')
+  const index = JSON.parse(readFileSync(join(root, 'data/journal-index.json'), 'utf8'))
+  if (!Array.isArray(index) || !index.length) throw new Error('Missing articles')
+  for (const row of index) {
+    if (!/^[a-z0-9-]+$/.test(row.slug)) throw new Error('Invalid journal slug')
+    refs.push('/journal/' + row.slug + '/index.html', '/data/journal/' + row.slug + '.json')
   }
-  return value
+  for (const ref of refs.concat(['/skills/index.html', '/journal/index.html', '/products/index.html', '/about/index.html',
+    '/sitemap.xml', '/robots.txt', '/llms.txt', '/404.html', '/data/skills.json', '/images/hero-photo.webp', '/images/hero-photo.jpg'])) {
+    const file = resolve(root, '.' + ref)
+    if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile() || !statSync(file).size) {
+      throw new Error('Missing or invalid file: ' + ref)
+    }
+  }
+  const read = name => readFileSync(join(root, name), 'utf8')
+  verifyJournal(index, read('sitemap.xml'), read('journal/index.html'))
+  for (const { slug } of index) {
+    verifyArticle(slug, read('journal/' + slug + '/index.html'), JSON.parse(read('data/journal/' + slug + '.json')))
+  }
 }
 
-loadLocalEnv()
-
-const REMOTE = requiredEnv('DEPLOY_REMOTE')
-const REMOTE_DIR = requiredEnv('DEPLOY_REMOTE_DIR')
-const LOCAL_DIST = process.env.DEPLOY_LOCAL_DIST || 'dist'
-const TARBALL = 'dist-deploy.tar.gz'
-
-function run(cmd, opts = {}) {
-  console.log(`$ ${cmd}`)
-  return execSync(cmd, { stdio: 'inherit', ...opts })
+async function archive(root, file) {
+  preflight(root)
+  execFileSync('tar', ['-czf', file, '-C', resolve(root), '.'], { windowsHide: true })
+  const digest = createHash('sha256')
+  for await (const chunk of createReadStream(file)) digest.update(chunk)
+  return [statSync(file).size, digest.digest('hex')]
 }
 
-// ---------- 1. preflight: dist/ exists, all referenced assets present ----------
-const indexPath = path.join(LOCAL_DIST, 'index.html')
-if (!existsSync(indexPath)) {
-  console.error(`× ${indexPath} 不存在。请先运行 npm run build。`)
-  process.exit(1)
+// OpenSSH parses the remote command with a login shell even with shell:false.
+// Only constant source code, validated paths and locally computed numbers/hashes enter it.
+export function sshArgs(config, action, size, checksum) {
+  validateDeploy(config)
+  if (!['probe', 'deploy', 'rollback'].includes(action)) throw new Error('Invalid deployment action')
+  if (!Number.isSafeInteger(size) || size < 0 || !/^[a-f0-9]{64}$/.test(checksum)) throw new Error('Invalid package metadata')
+  const source = readFileSync(new URL('./release_site.py', import.meta.url), 'utf8')
+  const quoted = "'" + source.replaceAll("'", "'\\''") + "'"
+  const command = `python3 -I -c ${quoted} ${action} ${config.target} ${size} ${checksum}`
+  return ['-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=15',
+    '-o', 'ServerAliveCountMax=3', '--', config.remote, command]
 }
 
-const html = readFileSync(indexPath, 'utf8')
-const refRegex =
-  /(?:href|src)\s*=\s*"(\/[^"]+\.(?:js|css|svg|png|webp|jpg|jpeg|woff2?|ico|json|mp4))"/gi
-const refs = new Set()
-for (const m of html.matchAll(refRegex)) refs.add(m[1])
-
-const missing = []
-for (const r of refs) {
-  if (!existsSync(path.join(LOCAL_DIST, r))) missing.push(r)
+export async function deploy(action, config = readConfig(), { launch = spawn, verify = checkSite } = {}) {
+  validateDeploy(config)
+  const temp = mkdtempSync(join(tmpdir(), 'fxin-release-'))
+  const file = join(temp, 'dist.tar.gz')
+  try {
+    const [size, checksum] = action === 'deploy' ? await archive(config.dist, file) : [0, '0'.repeat(64)]
+    const args = sshArgs(config, action, size, checksum)
+    const remote = launch('ssh', args, {
+      windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'], timeout: 600000,
+    })
+    const lines = createInterface({ input: remote.stdout })
+    let error, ready = false, done = false
+    const closed = new Promise(resolve => {
+      remote.once('error', reason => { error = reason })
+      remote.stdin.on('error', reason => { error ??= reason })
+      remote.once('close', code => resolve(code))
+    })
+    const input = size ? createReadStream(file) : null
+    input?.on('error', reason => { error = reason; remote.stdin.destroy() })
+    input?.pipe(remote.stdin, { end: false })
+    try {
+      for await (const line of lines) {
+        if (action === 'probe' && line === 'READY_FOR_DEPLOY') {
+          done = true
+          remote.stdin.end()
+        } else if (!ready && /^READY \/assets\/[\w.-]+\.js [0-9a-f]{64}$/.test(line) && action !== 'probe') {
+          ready = true
+          try {
+            const [, script, digest] = line.split(' ')
+            await verify(config, script, digest)
+            remote.stdin.end('COMMIT\n')
+          } catch (reason) {
+            error = reason
+            remote.stdin.end('ABORT\n')
+          }
+        } else if (ready && line === 'COMMITTED') {
+          done = true
+        } else if (line.startsWith('READY ')) {
+          error = new Error('Invalid release confirmation data')
+          remote.stdin.end('ABORT\n')
+        }
+      }
+    } finally {
+      input?.destroy()
+      remote.stdin.end()
+    }
+    const code = await closed
+    if (error || code !== 0 || !done) {
+      throw new Error(`Release not confirmed. Check the remote result before retrying. ${error?.message ?? 'ssh exit ' + code}`)
+    }
+    console.log(action === 'probe' ? 'Remote filesystem probe passed' : 'Release confirmed')
+  } finally {
+    rmSync(temp, { recursive: true, force: true })
+  }
 }
-if (missing.length) {
-  console.error('× 本地 dist/ 中缺少 index.html 引用的资源：')
-  missing.forEach((m) => console.error(`  - ${m}`))
-  process.exit(1)
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  deploy(process.argv[2] ?? 'deploy').catch(error => {
+    console.error(error.message)
+    process.exitCode = 1
+  })
 }
-console.log(`✓ 校验通过：index.html 引用的 ${refs.size} 个资源在 dist/ 中都存在。`)
-
-// ---------- 2. package whole dist/ into a tarball ----------
-if (existsSync(TARBALL)) unlinkSync(TARBALL)
-run(`tar -czf ${TARBALL} -C ${LOCAL_DIST} .`)
-const sizeKB = (statSync(TARBALL).size / 1024).toFixed(1)
-console.log(`✓ 打包完成：${TARBALL} (${sizeKB} KB)`)
-
-// ---------- 3. upload to /tmp/ on server ----------
-run(`scp ${TARBALL} ${REMOTE}:/tmp/`)
-
-// ---------- 4. extract on server, fix perms, reload nginx ----------
-// Each sudo invocation must EXACTLY match an entry in /etc/sudoers.d/admin-deploy.
-// The sudoers file pins the tarball path to /tmp/dist-deploy.tar.gz, so we must
-// use the literal name regardless of TARBALL constant changes.
-const remoteCmd = [
-  'set -e',
-  `sudo -n /bin/tar -xzf /tmp/${TARBALL} -C ${REMOTE_DIR}`,
-  `sudo -n /bin/chown -R www-data:www-data ${REMOTE_DIR}`,
-  `sudo -n /usr/bin/find ${REMOTE_DIR} -type d -exec /bin/chmod 755 {} +`,
-  `sudo -n /usr/bin/find ${REMOTE_DIR} -type f -exec /bin/chmod 644 {} +`,
-  'sudo -n /usr/sbin/nginx -t',
-  'sudo -n /usr/sbin/nginx -s reload',
-  `rm -f /tmp/${TARBALL}`,
-  'echo DEPLOY_OK',
-].join(' && ')
-run(`ssh ${REMOTE} "${remoteCmd}"`)
-
-// ---------- 5. local cleanup ----------
-unlinkSync(TARBALL)
-console.log('✓ 部署完成。')
