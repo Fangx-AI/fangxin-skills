@@ -1,11 +1,14 @@
-import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
+import { journalSortRank, resolveJournalEntries, resolveJournalIdentity } from '../src/utils/journal.ts'
+import { readJournalEntries, writeAtomic } from './journal-data.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildBodyBlocks, renderBodyBlocks } from './journal-markdown-format.mjs'
 
+export { readJournalEntries, resolveJournalEntries as sortJournalEntries }
+
 const rootDir = process.cwd()
-const entriesPath = path.join(rootDir, 'public', 'data', 'journal-entries.json')
 const docsDir = path.join(rootDir, 'docs', '2026')
 const assetsDir = path.join(rootDir, 'docs', 'assets')
 const readmePath = path.join(rootDir, 'README.md')
@@ -77,10 +80,6 @@ const readmeTitleOverrides = new Map([
   ['day-1', 'Day 1 桌面代办清单 DeskFlow'],
 ])
 
-export function readJournalEntries() {
-  return JSON.parse(readFileSync(entriesPath, 'utf8'))
-}
-
 export function imageExtensionFromUrl(url) {
   const parsed = new URL(url, 'https://fxin.cc')
   const wxFormat = parsed.searchParams.get('wx_fmt')
@@ -135,12 +134,8 @@ export function readmeTitle(entry) {
   return `${prefix} ${title}`
 }
 
-export function sortJournalEntries(entries) {
-  const rank = (entry) => String(entry.day).startsWith('W') ? Number(String(entry.day).slice(1)) * 7 : Number(entry.day)
-  return [...entries].sort((a, b) => rank(b) - rank(a))
-}
-
-export function buildArticleMarkdown(entry, entries = [entry]) {
+export function buildArticleMarkdown(input, entries = [input]) {
+  const entry = { ...input, ...resolveJournalIdentity(input) }
   const blocks = buildBodyBlocks(entry)
   const sections = blocks.filter((block) => block.kind === 'heading' && block.level === 2)
   const showContents = entry.content.length >= 1800 && sections.length >= 4
@@ -149,8 +144,9 @@ export function buildArticleMarkdown(entry, entries = [entry]) {
     const imageMarkdown = `![${entry.title} 图 ${index + 1}](${localImagePath(entry, index, imageUrl)})`
     content = content.replaceAll(`[IMG:${index}]`, imageMarkdown)
   }
-  const ordered = sortJournalEntries(entries)
+  const ordered = resolveJournalEntries(entries)
   const position = ordered.findIndex((item) => item.slug === entry.slug)
+  if (position === -1) throw new Error(`Missing article in journal: ${entry.slug}`)
   const older = ordered[position + 1]
   const newer = ordered[position - 1]
   const issue = String(entry.day).startsWith('W') ? `周报 No.${String(entry.day).slice(1)}` : `Day ${entry.day}`
@@ -184,12 +180,12 @@ export function buildArticleMarkdown(entry, entries = [entry]) {
 }
 
 export function buildReadme(entries, existing = null) {
-  const ordered = sortJournalEntries(entries)
+  const ordered = resolveJournalEntries(entries)
   const link = (entry) => `[${readmeTitle(entry)}](docs/2026/${entry.slug}.md)`
   const latest = ordered.slice(0, 5).map((entry) => `- ${link(entry)}${entry.publishedAt ? ` · ${entry.publishedAt}` : ''}`).join('\n')
   const groups = new Map()
   for (const entry of ordered) {
-    const day = String(entry.day).startsWith('W') ? Number(String(entry.day).slice(1)) * 7 : Number(entry.day)
+    const day = journalSortRank(entry)
     const start = Math.floor((day - 1) / 50) * 50 + 1
     const label = `第 ${start}—${start + 49} 期`
     if (!groups.has(label)) groups.set(label, [])
@@ -253,11 +249,12 @@ async function downloadImage(url, outputPath) {
     const sourcePath = path.resolve(publicDir, `.${url}`)
     if (!sourcePath.startsWith(`${publicDir}${path.sep}`)) throw new Error('Invalid local image path')
     await mkdir(path.dirname(outputPath), { recursive: true })
-    await copyFile(sourcePath, outputPath)
+    await writeAtomic(outputPath, await readFile(sourcePath))
     return
   }
 
   const response = await fetch(url, {
+    signal: AbortSignal.timeout(30000),
     headers: {
       'User-Agent': 'Mozilla/5.0 GitHubDocsGenerator/1.0',
       Referer: 'https://mp.weixin.qq.com/',
@@ -270,18 +267,21 @@ async function downloadImage(url, outputPath) {
 
   await mkdir(path.dirname(outputPath), { recursive: true })
   const buffer = Buffer.from(await response.arrayBuffer())
-  await writeFile(outputPath, buffer)
+  await writeAtomic(outputPath, buffer)
 }
 
 async function generate() {
   const entries = readJournalEntries()
+  const readme = buildReadme(entries, readFileSync(readmePath, 'utf8'))
+  const articles = entries.map(entry => ({
+    target: path.join(docsDir, `${entry.slug}.md`),
+    markdown: buildArticleMarkdown(entry, entries),
+  }))
 
   await mkdir(docsDir, { recursive: true })
   await mkdir(assetsDir, { recursive: true })
 
   for (const entry of entries) {
-    await writeFile(path.join(docsDir, `${entry.slug}.md`), buildArticleMarkdown(entry, entries), 'utf8')
-
     if (entry.images?.length) {
       await mkdir(path.join(assetsDir, entry.slug), { recursive: true })
       for (const [index, imageUrl] of entry.images.entries()) {
@@ -291,15 +291,8 @@ async function generate() {
     }
   }
 
-  await writeFile(readmePath, buildReadme(entries, readFileSync(readmePath, 'utf8')), 'utf8')
-
-  const staleFiles = ['docs/README.md']
-  for (const staleFile of staleFiles) {
-    if (existsSync(path.join(rootDir, staleFile))) {
-      await rm(path.join(rootDir, staleFile), { force: true })
-    }
-  }
-
+  for (const { target, markdown } of articles) await writeAtomic(target, markdown)
+  await writeAtomic(readmePath, readme)
   console.log(`Generated ${entries.length} GitHub markdown articles.`)
 }
 

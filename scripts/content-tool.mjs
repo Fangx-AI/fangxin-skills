@@ -1,3 +1,5 @@
+import { resolveJournalIdentity } from '../src/utils/journal.ts'
+
 const command = process.argv[2]
 const args = process.argv.slice(3)
 
@@ -16,10 +18,9 @@ function printUsage() {
 }
 
 function getJournalTemplate(dayInput) {
-  const day = dayInput ? Number(dayInput) : ''
+  const day = /^\d+$/.test(dayInput) ? Number(dayInput) : dayInput
   return {
-    day: Number.isFinite(day) && day > 0 ? day : '',
-    slug: Number.isFinite(day) && day > 0 ? `day-${day}` : '',
+    ...resolveJournalIdentity({ day }),
     title: '',
     summary: '',
     content: '',

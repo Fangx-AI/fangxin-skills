@@ -1,72 +1,67 @@
 import type { JournalEntry, JournalIndexEntry, ResolvedJournalEntry } from '../types/journal'
 
-function slugifyText(input: string) {
-  return input
-    .toLowerCase()
-    .replace(/[^a-z0-9\u4e00-\u9fa5]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+// Natural issue route → existing permalink. Both paths are reserved for that issue.
+export const JOURNAL_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+  'day-219': 'day-218',
+})
+const historicalTargets = new Set(Object.values(JOURNAL_ALIASES))
+
+export function normalizeJournalDay(day: unknown): number | string {
+  if (typeof day === 'number' && Number.isSafeInteger(day) && day > 0) return day
+  if (typeof day === 'string' && /^w[1-9]\d*$/i.test(day) && Number.isSafeInteger(Number(day.slice(1)) * 7)) {
+    return day.toUpperCase()
+  }
+  throw new Error('day 必须是正整数或 W 加正整数')
 }
 
-function getBaseSlug(entry: JournalEntry) {
-  if (entry.slug && entry.slug.trim()) {
-    return slugifyText(entry.slug)
+export function journalSortRank({ day }: Pick<JournalEntry, 'day'>) {
+  return typeof day === 'number' ? day : Number(day.slice(1)) * 7
+}
+
+export function resolveJournalIdentity(entry: Pick<JournalEntry, 'day' | 'slug'>) {
+  const day = normalizeJournalDay(entry.day)
+  const natural = typeof day === 'number' ? `day-${day}` : `week-${day.slice(1)}`
+  const permanent = JOURNAL_ALIASES[natural]
+  const raw = entry.slug === undefined ? permanent ?? natural : entry.slug
+  if (typeof raw !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(raw) ||
+      /^(undefined|null|con|prn|aux|nul|com\d|lpt\d)$/i.test(raw)) {
+    throw new Error(`${natural}: slug 无效`)
   }
-
-  if (typeof entry.day === 'number') {
-    return `day-${entry.day}`
+  const slug = raw.toLowerCase()
+  const mismatchedIssue = /^(day|week)-\d+$/.test(slug) && slug !== natural
+  if (permanent ? slug !== permanent : historicalTargets.has(slug) || mismatchedIssue) {
+    throw new Error(`${natural}: slug ${slug} 与期号不匹配或与历史地址冲突`)
   }
-
-  const dayLabel = String(entry.day).trim()
-  const weekMatch = dayLabel.match(/^w(\d+)$/i)
-  if (weekMatch) {
-    return `week-${weekMatch[1]}`
-  }
-
-  const fromDay = slugifyText(dayLabel)
-  if (fromDay) return fromDay
-
-  const fromTitle = slugifyText(entry.title)
-  if (fromTitle) return fromTitle
-
-  return 'journal-entry'
+  return { day, slug }
 }
 
 export function resolveJournalEntries(entries: JournalEntry[]): ResolvedJournalEntry[] {
-  const slugCount = new Map<string, number>()
+  const days = new Set<number | string>()
+  const slugs = new Set<string>()
+  return entries.map((entry, i) => {
+    const { day, slug } = resolveJournalIdentity(entry)
+    if (days.has(day)) throw new Error(`journal[${i}]: day ${day} 重复`)
+    if (slugs.has(slug)) throw new Error(`journal[${i}]: slug ${slug} 重复`)
+    days.add(day)
+    slugs.add(slug)
+    return { ...entry, day, slug }
+  }).sort((a, b) => journalSortRank(b) - journalSortRank(a) ||
+    Number(typeof b.day === 'string') - Number(typeof a.day === 'string'))
+}
 
-  return entries.map((entry) => {
-    const base = getBaseSlug(entry)
-    const used = slugCount.get(base) ?? 0
-    const slug = used === 0 ? base : `${base}-${used + 1}`
-    slugCount.set(base, used + 1)
-
-    return {
-      ...entry,
-      slug,
-    }
-  })
+function findBySlug<T extends Pick<ResolvedJournalEntry, 'day' | 'slug'>>(entries: T[], slug: string) {
+  const key = slug.trim().toLowerCase()
+  const canonical = Object.hasOwn(JOURNAL_ALIASES, key) ? JOURNAL_ALIASES[key] : key
+  return entries.find(entry => entry.slug === canonical) ??
+    entries.find(entry => String(entry.day).toLowerCase() === key) ?? null
 }
 
 export function findJournalEntryBySlug(entries: ResolvedJournalEntry[], slug: string) {
-  const normalized = slugifyText(slug)
-  if (!normalized) return null
-
-  return (
-    entries.find((entry) => entry.slug === normalized) ??
-    entries.find((entry) => String(entry.day).toLowerCase() === normalized) ??
-    null
-  )
+  return findBySlug(entries, slug)
 }
 
 export function findJournalIndexBySlug(entries: JournalIndexEntry[], slug: string) {
-  const normalized = slugifyText(slug)
-  if (!normalized) return null
-
-  return (
-    entries.find((entry) => entry.slug === normalized) ??
-    entries.find((entry) => String(entry.day).toLowerCase() === normalized) ??
-    null
-  )
+  return findBySlug(entries, slug)
 }
 
 /**

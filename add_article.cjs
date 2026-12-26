@@ -1,8 +1,8 @@
-const fs = require('fs');
+const { readFile } = require('node:fs/promises');
 
 const ARTICLE_URL = process.argv[2];
-const ARTICLE_DAY = parseInt(process.argv[3]) || null;
-const ARTICLE_DAY_LABEL = process.argv[4] || null;
+const ARTICLE_DAY = process.argv[3];
+const ARTICLE_DAY_LABEL = process.argv[4];
 
 if (!ARTICLE_URL) {
   console.error('Usage: node add_article.cjs <url> [day_number] [day_label]');
@@ -116,13 +116,22 @@ function autoTag(title, content) {
 }
 
 async function main() {
-  console.log(`Fetching: ${ARTICLE_URL}`);
+  const { normalizeJournalDay, resolveJournalIdentity } = await import('./src/utils/journal.ts');
+  const { validateJournal, writeAtomic } = await import('./scripts/journal-data.mjs');
+  const { buildBodyBlocks } = await import('./scripts/journal-markdown-format.mjs');
+  const url = new URL(ARTICLE_URL);
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Expected an HTTP(S) URL');
+  const parseDay = value => normalizeJournalDay(/^\d+$/.test(value) ? Number(value) : value);
+  const requestedDay = ARTICLE_DAY_LABEL !== undefined ? parseDay(ARTICLE_DAY_LABEL)
+    : ARTICLE_DAY !== undefined ? parseDay(ARTICLE_DAY) : undefined;
   const resp = await fetch(ARTICLE_URL, {
+    signal: AbortSignal.timeout(15000),
     headers: {
       'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.49 NetType/WIFI Language/zh_CN',
       'Accept': 'text/html,application/xhtml+xml',
     }
   });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} while fetching article`);
   const html = await resp.text();
 
   const fullTitle = extractTitle(html);
@@ -130,24 +139,23 @@ async function main() {
   const cover = extractCover(html);
   const publishedAt = extractPublishedAt(html);
 
-  if (!text) {
-    console.error('Failed to extract content. WeChat may be blocking.');
-    console.log('HTML preview:', html.substring(0, 500));
-    process.exit(1);
+  if (!text || !fullTitle) throw new Error('Failed to extract article title or body');
+  const week = fullTitle.match(/周报\s*[|｜]?\s*No\.?\s*(\d+)/i);
+  const issue = fullTitle.match(/(?:Day|No\.?)\s*(\d+)/i);
+  const inferredDay = week ? parseDay('W' + week[1]) : issue ? parseDay(issue[1]) : undefined;
+  if (requestedDay !== undefined && inferredDay !== undefined && requestedDay !== inferredDay) {
+    throw new Error('Requested issue conflicts with the article title');
   }
-
-  const dayNum = ARTICLE_DAY || (() => {
-    const m = fullTitle.match(/(?:[Dd]ay|No\.?)\s*(\d+)/i);
-    return m ? parseInt(m[1]) : null;
-  })();
-
-  const dayLabel = ARTICLE_DAY_LABEL || ((() => {
-    const m2 = fullTitle.match(/周报\s*[|\uff5c]?\s*[Nn]o\.?\s*(\d+)/i);
-    return m2 ? 'W' + m2[1] : null;
-  })() || dayNum);
-
+  const day = normalizeJournalDay(requestedDay ?? inferredDay);
+  const jsonPath = 'public/data/journal-entries.json';
+  const original = await readFile(jsonPath, 'utf8');
+  const entries = JSON.parse(original);
+  if (!Array.isArray(entries) || entries.length) validateJournal(entries);
+  const existingIdx = entries.findIndex(e => normalizeJournalDay(e.day) === day);
+  const existing = entries[existingIdx];
   const entry = {
-    day: dayLabel,
+    ...existing,
+    ...resolveJournalIdentity({ day, slug: existing?.slug }),
     title: extractShortTitle(fullTitle),
     summary: extractSummary(text),
     content: text,
@@ -157,29 +165,16 @@ async function main() {
   if (images.length > 0) entry.images = images;
   if (publishedAt) entry.publishedAt = publishedAt;
 
-  console.log(`Title: ${fullTitle}`);
-  console.log(`Short title: ${entry.title}`);
-  console.log(`Day: ${entry.day}`);
-  console.log(`Content: ${text.length} chars`);
-  console.log(`Images: ${images.length}`);
-  if (publishedAt) console.log(`Published: ${publishedAt}`);
-  console.log(`Tags: ${entry.tags.join(', ')}`);
-
-  const jsonPath = 'public/data/journal-entries.json';
-  const entries = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
-
-  const existingIdx = entries.findIndex(e => e.day === entry.day);
-  if (existingIdx >= 0) {
-    entries[existingIdx] = entry;
-    console.log(`Updated existing entry at index ${existingIdx}`);
-  } else {
-    entries.unshift(entry);
-    console.log(`Added new entry at top`);
-  }
-
-  fs.writeFileSync(jsonPath, JSON.stringify(entries, null, 0));
-  console.log(`Saved ${entries.length} entries to ${jsonPath}`);
-  console.log(`File size: ${(fs.statSync(jsonPath).size / 1024).toFixed(1)} KB`);
+  if (existing) entries[existingIdx] = entry;
+  else entries.unshift(entry);
+  validateJournal(entries);
+  buildBodyBlocks(entry); // Refuse stale manual layout anchors before touching the master.
+  if (await readFile(jsonPath, 'utf8') !== original) throw new Error('Journal changed during import');
+  await writeAtomic(jsonPath, JSON.stringify(entries));
+  console.log(`Saved ${entry.slug} to ${jsonPath} (${entries.length} entries)`);
 }
 
-main().catch(console.error);
+main().catch(error => {
+  console.error('Article import failed:', error.message);
+  process.exitCode = 1;
+});

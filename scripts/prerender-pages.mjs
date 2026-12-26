@@ -1,3 +1,5 @@
+import { JOURNAL_ALIASES } from '../src/utils/journal.ts'
+import { readJournalEntries } from './journal-data.mjs'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom'
@@ -11,7 +13,32 @@ const dist = path.join(root, 'dist')
 const index = JSON.parse(await readFile(path.join(root, 'public/data/journal-index.json'), 'utf8'))
 const skills = JSON.parse(await readFile(path.join(root, 'public/data/skills.json'), 'utf8'))
 const template = await readFile(path.join(dist, 'index.html'), 'utf8')
-const origin = 'https://fxin.cc'
+const origin = (process.env.SITE_URL || 'https://fxin.cc').replace(/\/+$/, '')
+
+// Reject missing, stale or colliding entries before replacing dist/index.html.
+// Derive paths only from the validated master, never from an unchecked index.
+const source = readJournalEntries(path.join(root, 'public/data/journal-entries.json'))
+if (source.length !== index.length) throw new Error('Journal index does not match source length')
+const details = new Map()
+for (const [i, entry] of source.entries()) {
+  const { slug, day } = entry
+  if (index[i]?.slug !== slug || index[i]?.day !== day) throw new Error(`Missing or out-of-order journal entry: ${slug}`)
+  const detail = JSON.parse(await readFile(path.join(root, 'public/data/journal', `${slug}.json`), 'utf8'))
+  if (detail.slug !== slug || detail.day !== day || detail.content !== entry.content) {
+    throw new Error(`Journal detail does not match source: ${slug}`)
+  }
+  details.set(slug, detail)
+}
+for (const [alias, target] of Object.entries(JOURNAL_ALIASES)) {
+  if (details.has(alias) || !details.has(target)) throw new Error(`Invalid journal alias: ${alias} → ${target}`)
+}
+
+async function writeRoute(route, html) {
+  const output = path.join(dist, route.slice(1))
+  await mkdir(output, { recursive: true })
+  await writeFile(path.join(output, 'index.html'), html)
+  if (route !== '/') await writeFile(`${output}.html`, html)
+}
 
 function escapeAttribute(value) {
   return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -75,7 +102,7 @@ function withPageHead(html, metadata) {
 
 const vite = await createServer({
   configFile: path.join(root, 'vite.config.ts'),
-  server: { middlewareMode: true },
+  server: { middlewareMode: true, ws: false, watch: null },
   ssr: { noExternal: ['lucide-react'] },
   appType: 'custom',
   logLevel: 'error',
@@ -95,15 +122,7 @@ try {
     const html = withPageHead(template, metadata).replace('<div id="root"></div>',
       `<div id="root" data-prerendered="true">${markup}</div>${payload ? `<script>${payload}</script>` : ''}`)
     if (!html.includes('data-prerendered="true"')) throw new Error('Built HTML root marker not found')
-    if (route === '/') {
-      await writeFile(path.join(dist, 'index.html'), html)
-    } else {
-      const pathname = route.slice(1)
-      const output = path.join(dist, pathname)
-      await mkdir(output, { recursive: true })
-      await writeFile(path.join(output, 'index.html'), html)
-      await writeFile(path.join(dist, `${pathname}.html`), html)
-    }
+    await writeRoute(route, html)
     return html
   }
 
@@ -120,13 +139,16 @@ try {
       description: page.description,
       url: `${origin}${page.route}`,
     }, page.siteData ? { siteData: page.siteData } : {})
-    if (page.route === '/journal' && !html.includes('day-200')) throw new Error('Journal index was not rendered')
+    if (page.route === '/journal') {
+      for (const { slug } of index) {
+        if (!html.includes(`href="/journal/${slug}"`)) throw new Error(`Missing journal link: ${slug}`)
+      }
+    }
     if (page.route === '/skills' && !html.includes('skill-row')) throw new Error('Skill list was not rendered')
   }
   for (const [position, item] of index.entries()) {
     const { slug } = item
-    if (!/^[a-z0-9-]+$/.test(slug)) throw new Error(`Invalid journal slug: ${slug}`)
-    const entry = JSON.parse(await readFile(path.join(root, 'public/data/journal', `${slug}.json`), 'utf8'))
+    const entry = details.get(slug)
     const adjacentIndex = index.slice(Math.max(0, position - 1), position + 2)
     const prerenderData = { slug, entry, index: adjacentIndex }
     const url = `${origin}/journal/${slug}`
@@ -138,6 +160,16 @@ try {
     if (!html.includes('prose-zh')) {
       throw new Error(`Journal page did not render article content: ${slug}`)
     }
+  }
+  for (const [alias, target] of Object.entries(JOURNAL_ALIASES)) {
+    const route = `/journal/${target}`
+    await writeRoute(`/journal/${alias}`, `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>文章已迁移</title>
+<link rel="canonical" href="${escapeAttribute(origin + route)}">
+<meta http-equiv="refresh" content="0;url=${route}">
+</head><body><a href="${route}">继续阅读</a></body></html>
+`)
   }
   const notFound = await renderPage('/404', { title: '页面未找到 · 方鑫三个金', description: '该页面不存在，请返回首页或日志目录。', url: origin + '/404' })
   await writeFile(path.join(dist, '404.html'), notFound.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace('</head>', '<meta name="robots" content="noindex" /></head>'))
