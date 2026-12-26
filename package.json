@@ -18,7 +18,7 @@
     "test:skills": "node --test scripts/skills.test.mjs scripts/douyin-id.test.mjs && node scripts/python.mjs scripts/test_douyin.py",
     "test:github-docs": "node scripts/generate-github-docs.test.mjs && node scripts/check-readmes.mjs",
     "test:journal": "node --test scripts/journal-pipeline.test.mjs scripts/reading.test.mjs && npm run test:journal-order && npm run test:journal-week-labels && npm run test:journal-dates",
-    "test:browser": "node --test scripts/reading.browser.test.mjs",
+    "test:browser": "node --test --test-timeout=90000 scripts/reading.browser.test.mjs",
     "test:deploy": "node --test scripts/deploy.test.mjs",
     "test:journal-order": "node scripts/journal-order.test.mjs",
     "test:journal-week-labels": "node scripts/journal-week-labels.test.mjs",

@@ -42,9 +42,15 @@ async function reader(t, intercept = () => {}, width = 1280) {
 const settled = page => page.evaluate(() => new Promise(done =>
   requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 async function visit(page, path, request) {
-  const response = page.waitForResponse(r => new URL(r.url()).pathname === request)
+  // Error handling uses the HTTP status alone. An intercepted, bodyless 404
+  // can leave finished() pending indefinitely. Keep every wait under Playwright's timeout.
+  const response = page.waitForResponse(async r => {
+    if (new URL(r.url()).pathname !== request) return false
+    if (r.ok()) await r.finished()
+    return true
+  })
   await page.goto(origin + path, { waitUntil: 'domcontentloaded' })
-  await (await response).finished()
+  await response
   await settled(page)
 }
 async function assertHead(page, item, ready) {
@@ -180,6 +186,7 @@ test('a confirmed 404 clears browser cache, but a missing JSON file cannot hide 
   await page.locator('article nav a[href="' + url(b) + '"]').click()
   await page.getByText('未找到对应日志。', { exact: true }).waitFor()
   await assertHead(page, b, false)
+  assert.equal(await page.evaluate(slug => localStorage.getItem('fxin-journal-entry-v2:' + slug), b.slug), null)
   await visit(page, url(b), entryPath(b))
   await assertHead(page, b, true)
 })
