@@ -173,8 +173,10 @@ test('lint keeps body between dividers, catches B-channel 本人 and does not cl
   await assert.rejects(lint(['--channel', 'B']), err => err.code === 1 && err.stdout.includes('本人'))
   await writeFile(file, statement.replace('本人先把同一类作品放在一起', '这个方案太香了'))
   await assert.rejects(lint(['--channel', 'B']), err => err.code === 1 && err.stdout.includes('太香了'))
-  await writeFile(file, article + '\n\n签约前一定要查消防、留备用金、去老店蹲点。\n')
-  await assert.rejects(lint([]), err => err.code === 1 && err.stdout.includes('红线 4'))
+  await writeFile(file, article + '\n\n签约前要为经营留备用金，并核查消防设施是否合格。\n')
+  const reserve = JSON.parse((await lint([])).stdout)
+  assert.equal(reserve.summary.failed, 0)
+  assert.equal(reserve.results[0].errors.some(msg => msg.includes('红线 4')), false)
   const { stdout } = await node(script('geo-article-writer', 'lint_geo_batch.mjs'), 'examples/geo/一条视频拿到3800个赞，下一条该拍什么.md')
   assert.match(stdout, /机器可检项已通过/)
   assert.doesNotMatch(stdout, /全部文章通过 6 条红线硬检/)
@@ -279,4 +281,148 @@ test('robots declarations are separate from readable HTTP and omitted UA probes'
     assert.match(report, /未检测<\/div>/)
     assert.doesNotMatch(report, /全部受检爬虫/)
   }
+})
+
+test('B-channel news 我国 is not first person, 本人 still fails, redline 4 stays human review', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'lint-b-news-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const file = join(dir, 'article.md')
+  const article = await read('examples/geo/一条视频拿到3800个赞，下一条该拍什么.md')
+  const statement = article.replaceAll('一条视频拿到 3800 个赞，下一条该拍什么？', '一条视频拿到 3800 个赞后下一条该拍什么')
+  const lint = extra => node(script('geo-article-writer', 'lint_geo_batch.mjs'), file, '--json', '--min-words', '1', ...extra)
+  await writeFile(file, statement.replace('先把同一类作品放在一起', '据公开资料，我国、我省、我市、我县、我区近年都在讨论同一类作品'))
+  const news = JSON.parse((await lint(['--channel', 'B'])).stdout)
+  assert.equal(news.results[0].errors.some(msg => msg.includes('第一人称')), false)
+  await writeFile(file, statement.replace('先把同一类作品放在一起', '本人先把同一类作品放在一起'))
+  await assert.rejects(lint(['--channel', 'B']), err => err.code === 1 && err.stdout.includes('本人'))
+  await writeFile(file, statement.replace('先把同一类作品放在一起', '我先把同一类作品放在一起'))
+  await assert.rejects(lint(['--channel', 'B']), err => err.code === 1 && err.stdout.includes('第一人称'))
+  await writeFile(file, article + '\n\n这篇复盘需要说明门店经营备用金怎么留。\n')
+  const topical = JSON.parse((await lint([])).stdout)
+  assert.equal(topical.results[0].errors.some(msg => msg.includes('红线 4')), false)
+  const human = await node(script('geo-article-writer', 'lint_geo_batch.mjs'), file, '--min-words', '1')
+  assert.match(human.stdout, /红线 4 是否贴题/)
+})
+
+test('B-channel distinguishes 我省 as a place from first-person savings', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'lint-savings-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const file = join(dir, 'article.md')
+  for (const [topic, sentence] of [['节水灌溉', '我省下了三成水费'], ['酒店预订', '我省了两晚房费']]) {
+    const lint = async body => {
+      await writeFile(file, '# ' + topic + '观察报告\n\n' + body + '。')
+      return node(script('geo-article-writer', 'lint_geo_batch.mjs'), file, '--json', '--channel', 'B', '--min-words', '1')
+    }
+    await lint('我省下半年将公布' + topic + '数据')
+    await assert.rejects(lint(sentence), err => err.code === 1 && err.stdout.includes('第一人称'))
+  }
+})
+
+test('training-only robots bans are P2 and search bans stay P0', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'robots-train-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const html = join(dir, 'report.html')
+  let robots = 'User-agent: GPTBot\nDisallow: /\nUser-agent: ClaudeBot\nDisallow: /\nUser-agent: *\nAllow: /\n'
+  const server = createServer((req, res) => {
+    if (req.url === '/robots.txt') return res.end(robots)
+    if (req.url === '/') return res.end('<html><body>正常正文足够长用于体检页面抓取验证。</body></html>')
+    res.writeHead(404).end()
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const url = 'http://127.0.0.1:' + server.address().port
+  await node(doctor, url, '--no-probe', '--html', html)
+  let report = await read(html)
+  assert.match(report, /badge-p2">P2<\/span><span>robots.txt 声明限制训练爬虫：GPTBot、ClaudeBot/)
+  assert.doesNotMatch(report, /badge-p0">P0<\/span><span>robots.txt 声明禁止抓取/)
+  robots = 'User-agent: Baiduspider\nDisallow: /\nUser-agent: *\nAllow: /\n'
+  await node(doctor, url, '--no-probe', '--html', html)
+  report = await read(html)
+  assert.match(report, /badge-p0">P0<\/span><span>robots.txt 声明禁止抓取：Baiduspider/)
+})
+
+test('invalid JSON-LD is not a green schema tag and KPI stays zero', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'jsonld-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const html = join(dir, 'report.html')
+  const server = createServer((req, res) => {
+    if (req.url === '/') return res.end('<html><head><script type="application/ld+json">{bad</script></head><body>正常正文足够长用于体检页面抓取验证。</body></html>')
+    res.writeHead(404).end()
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const audit = JSON.parse((await node(doctor, 'http://127.0.0.1:' + server.address().port, '--no-probe', '--html', html)).stdout)
+  assert.equal(audit.pages[0].jsonLd[0].type, 'InvalidJSON')
+  const report = await read(html)
+  assert.match(report, /无效 JSON-LD/)
+  assert.doesNotMatch(report, /tag-green">JSON-LD/)
+  assert.match(report, /结构化 JSON-LD 页<\/div><div class="val">0 \/ 1<\/div>/)
+})
+
+test('later robots meta noindex is detected and double-quoted apostrophes stay intact', async t => {
+  const server = createServer((req, res) => {
+    if (req.url === '/') {
+      return res.end('<html><head><meta name="description" content="FangXin\'s local clinic"><meta name="robots" content="index,follow"><meta name="robots" content="noindex"></head><body>正常正文足够长用于体检页面抓取验证。</body></html>')
+    }
+    res.writeHead(404).end()
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const audit = JSON.parse((await node(doctor, 'http://127.0.0.1:' + server.address().port, '--no-probe')).stdout)
+  assert.equal(audit.pages[0].noindex, true)
+  assert.equal(audit.pages[0].metaDescription, "FangXin's local clinic")
+})
+
+test('meta attributes exclude data-* and lookalikes inside attribute values', async t => {
+  let tags = '<meta data-name="robots" content="noindex"><meta title=" name=robots " content="noindex"><meta name="robots" content="index">'
+  const server = createServer((req, res) => {
+    if (req.url === '/') return res.end('<html><head>' + tags + '</head><body>酒店预订政策</body></html>')
+    res.writeHead(404).end()
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const inspect = async () => JSON.parse((await node(doctor, 'http://127.0.0.1:' + server.address().port, '--no-probe')).stdout).pages[0]
+  assert.equal((await inspect()).noindex, false)
+  tags = '<meta name="robots" data-content="index" content="noindex">'
+  assert.equal((await inspect()).noindex, true)
+})
+
+test('sitemap locs must be http(s) and oversized gzip is rejected', async t => {
+  const padding = 'x'.repeat(2 * 1024 * 1024)
+  const server = createServer((req, res) => {
+    const origin = 'http://127.0.0.1:' + server.address().port
+    if (req.url === '/robots.txt') return res.end('User-agent: *\nAllow: /\nSitemap: javascript:alert(1)\nSitemap: ' + origin + '/sitemap.xml\n')
+    if (req.url === '/sitemap.xml') {
+      return res.end(`<urlset><url><loc>javascript:alert(1)</loc></url><url><loc>ftp://example.com/x</loc></url><url><loc>/about</loc></url><url><loc>http://[</loc></url><url><loc>${origin}/about</loc></url></urlset>`)
+    }
+    if (req.url === '/' || req.url === '/about') return res.end('<html><body>正常正文足够长用于体检页面抓取验证。</body></html>')
+    res.writeHead(404).end()
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const origin = 'http://127.0.0.1:' + server.address().port
+  const audit = JSON.parse((await node(doctor, origin, '--no-probe', '--max-pages', '3')).stdout)
+  assert.deepEqual(audit.sitemap.sampleUrls, [origin + '/about'])
+  assert.equal(audit.sitemap.invalidLocCount, 4)
+  assert.equal(audit.pages.some(page => String(page.finalUrl).startsWith('javascript:')), false)
+  let encoded = false
+  const bombServer = createServer((req, res) => {
+    if (req.url === '/robots.txt') return res.end('User-agent: *\nSitemap: http://127.0.0.1:' + bombServer.address().port + '/bomb.xml.gz\n')
+    if (req.url === '/bomb.xml.gz') {
+      res.writeHead(200, encoded ? { 'Content-Encoding': 'gzip' } : { 'Content-Type': 'application/gzip' })
+      return res.end(gzipSync('<urlset><url><loc>http://127.0.0.1:' + bombServer.address().port + '/ok</loc></url><!--' + padding + '--></urlset>'))
+    }
+    if (req.url === '/') return res.end('<html><head><title>大页面</title></head><body><!--' + padding + '-->正常正文足够长用于体检页面抓取验证。</body></html>')
+    res.writeHead(404).end()
+  })
+  await new Promise(resolve => bombServer.listen(0, '127.0.0.1', resolve))
+  t.after(() => bombServer.close())
+  const bombed = JSON.parse((await node(doctor, 'http://127.0.0.1:' + bombServer.address().port, '--no-probe', '--max-pages', '1')).stdout)
+  assert.equal(bombed.sitemap.found, false)
+  assert.equal(bombed.pages[0].title, '大页面')
+  encoded = true
+  const decoded = JSON.parse((await node(doctor, 'http://127.0.0.1:' + bombServer.address().port, '--no-probe')).stdout)
+  assert.equal(decoded.sitemap.found, false)
+  assert.equal(decoded.pages[0].title, '大页面')
+  assert.equal(bombed.pages[0].readingStatus, '可读取')
 })
