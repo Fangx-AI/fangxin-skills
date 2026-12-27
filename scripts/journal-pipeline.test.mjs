@@ -5,6 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { resolveJournalEntries, findJournalIndexBySlug } from '../src/utils/journal.ts'
 import { buildReadme, sortJournalEntries } from './generate-github-docs.mjs'
+import { validateJournal } from './journal-data.mjs'
 
 const article = (day, extra = {}) => ({ day, title: '示例', content: '示例正文', summary: '', tags: [], ...extra })
 const collision = ['a', 'a', 'a-2'].map((slug, i) => article(i + 1, { slug }))
@@ -161,6 +162,45 @@ for (const [title, day, body, script, publishedAt] of [
     assert.equal(entry.sourceUrl, 'https://example.org/new')
   })
 }
+
+test('journal validation requires text alongside image markers', () => {
+  const images = ['https://example.org/one.jpg', 'https://example.org/two.jpg']
+  const validate = content => validateJournal([article(3, { content, images })])
+  assert.throws(() => validate(' \n[IMG:0]\t[IMG:1] \n'), /content/)
+  assert.doesNotThrow(() => validate('[IMG:0]\n正文\n[IMG:1]'))
+})
+
+for (const [name, status, body] of [
+  ['partial response', 206, '<p>first</p>'],
+  ['image-only body', 200, '<img data-src="https://example.org/one.jpg">&nbsp;<br>'],
+]) {
+  test('import preserves the original on ' + name, t => {
+    const sourceUrl = 'https://example.org/3'
+    const { run, read, write } = fixture(t, [article(3, { sourceUrl })])
+    const original = read(master)
+    write('fetch.mjs', mockArticle('Day 3 | 标题', status, body))
+    const result = run('--import', './fetch.mjs', 'add_article.cjs', sourceUrl)
+    assert.equal(result.status, 1, result.stderr)
+    assert.equal(read(master), original)
+  })
+}
+
+test('import preserves mixed image quotes and order', t => {
+  const { run, read, write } = fixture(t, [])
+  const body = [
+    "first<img data-src='https://example.org/one.jpg?a=1&amp;b=2'>",
+    'middle<img data-src="https://example.org/two.jpg">',
+    "last<img data-src = 'https://example.org/three.jpg'>",
+  ].join('')
+  write('fetch.mjs', mockArticle('Day 3 | 标题', 200, body))
+  const result = run('--import', './fetch.mjs', 'add_article.cjs', 'https://example.org/3')
+  assert.equal(result.status, 0, result.stderr)
+  const [entry] = JSON.parse(read(master))
+  assert.deepEqual(entry.images, [
+    'https://example.org/one.jpg?a=1&b=2', 'https://example.org/two.jpg', 'https://example.org/three.jpg',
+  ])
+  assert.equal(entry.content, 'first\n\n[IMG:0]\n\nmiddle\n\n[IMG:1]\n\nlast\n\n[IMG:2]')
+})
 
 test('failed imports have nonzero exits and never replace the source', t => {
   const { run, read, write } = fixture(t, [article(3)])

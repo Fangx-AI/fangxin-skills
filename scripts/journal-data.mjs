@@ -55,7 +55,8 @@ export function validateJournal(entries) {
     assert(entry && typeof entry === 'object', `${prefix} 必须是对象`)
     assert(typeof entry.title === 'string' && entry.title.trim().length > 0, `${prefix}.title 必填`)
     assert(typeof entry.summary === 'string', `${prefix}.summary 必须是字符串`)
-    assert(typeof entry.content === 'string' && entry.content.trim(), `${prefix}.content 必须是非空字符串`)
+    assert(typeof entry.content === 'string' && entry.content.replace(/\[IMG:\d+\]/g, '').trim(),
+      `${prefix}.content 必须包含图片占位符以外的正文`)
     assert(Array.isArray(entry.tags), `${prefix}.tags 必须是数组`)
     assert(entry.tags.every(tag => typeof tag === 'string' && tag.trim()), `${prefix}.tags 只能包含非空字符串`)
     for (const field of ['publishedAt', 'modifiedAt']) {

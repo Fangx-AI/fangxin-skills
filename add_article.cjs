@@ -25,7 +25,11 @@ function extractContentWithImages(html) {
     }
   }
   const images = [];
-  let processed = rawHtml.replace(/<img[^>]*data-src="([^"]+)"[^>]*>/gi, (match, src) => {
+  const imageTags = /<img\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+  let processed = rawHtml.replace(imageTags, tag => {
+    const attributes = tag.matchAll(/\s([^\s=/>]+)\s*=\s*(["'])(.*?)\2/gs);
+    const src = [...attributes].find(([, name]) => name.toLowerCase() === 'data-src')?.[3];
+    if (!src) return '';
     const url = src.replace(/&amp;/g, '&');
     const idx = images.length;
     images.push(url);
@@ -143,7 +147,7 @@ async function main() {
       'Accept': 'text/html,application/xhtml+xml',
     }
   });
-  if (!resp.ok) throw new Error(`HTTP ${resp.status} while fetching article`);
+  if (resp.status !== 200) throw new Error(`HTTP ${resp.status} while fetching article`);
   const html = await resp.text();
 
   const fullTitle = extractTitle(html);
