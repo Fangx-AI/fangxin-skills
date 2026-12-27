@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { ExternalLink } from '../icons'
 
 interface Product {
@@ -28,27 +27,9 @@ const PRODUCTS: Product[] = [
     cover: '/images/product-image2',
     coverAlt: 'Image2.fun 首页截图 — 居中显示「GPT-Image-2 提示词」品牌标识',
   },
-  {
-    title: 'AIGC 财富自由之路',
-    tagline: '小报童付费专栏',
-    detail: '面向关注 AI 与一人公司实践的读者。购买前可在小报童查看专栏介绍、目录与可预览内容，判断是否适合自己。',
-    access: '这是付费阅读产品，订阅价格与权益以小报童购买页为准。',
-    url: 'https://xiaobot.net/p/DuzhouMoney?refer=70e80a00-8534-4603-a6dd-69d97e47dc9c',
-    type: '付费专栏',
-    cover: '/images/product-aigc',
-    coverAlt: 'AIGC 财富自由之路 — 小报童付费专栏封面',
-  },
 ]
 
 export function Products() {
-  useEffect(() => {
-    const previousTitle = document.title
-    document.title = '产品 · 方鑫三个金'
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
-
   return (
     <div className="reading-column py-12 sm:py-16 md:py-20">
       <h1 className="page-title">产品</h1>

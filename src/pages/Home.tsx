@@ -1,15 +1,6 @@
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 
 export function Home() {
-  useEffect(() => {
-    const previousTitle = document.title
-    document.title = '方鑫三个金｜一人公司纪实、AI 工具与 GEO 实践'
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
-
   return (
     <article className="reading-column" style={{ margin: '40px auto 10px' }}>
       <section className="prose-zh" style={{ marginBottom: '32px' }}>

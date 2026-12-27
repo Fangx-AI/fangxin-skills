@@ -1,14 +1,4 @@
-import { useEffect } from 'react'
-
 export function About() {
-  useEffect(() => {
-    const previousTitle = document.title
-    document.title = '联系 · 方鑫三个金'
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
-
   return (
     <div className="reading-column py-12 sm:py-16 md:py-20">
       <h1 className="page-title">联系</h1>
@@ -34,16 +24,6 @@ export function About() {
           <li>
             微信公众号 / 抖音号:
             <span style={{ color: 'var(--color-text-2)' }}> 方鑫三个金</span>
-          </li>
-          <li>
-            小报童专栏:{' '}
-            <a
-              href="https://xiaobot.net/p/DuzhouMoney?refer=70e80a00-8534-4603-a6dd-69d97e47dc9c"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              AIGC 财富自由之路
-            </a>
           </li>
           <li>
             产品:{' '}

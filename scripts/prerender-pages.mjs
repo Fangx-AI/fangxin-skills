@@ -1,4 +1,5 @@
-import { JOURNAL_ALIASES } from '../src/utils/journal.ts'
+import { getDisplayJournalTitle, JOURNAL_ALIASES } from '../src/utils/journal.ts'
+import { notFoundPage, sitePages } from '../src/utils/sitePages.ts'
 import { readJournalEntries } from './journal-data.mjs'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
@@ -48,16 +49,12 @@ function safeJson(value) {
   return JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
 }
 
-function titleFor(entry) {
-  return entry.displayTitle || entry.title
-}
-
 function withPageHead(html, metadata) {
   const { title, description, url, publishedAt, entry } = metadata
   const replacements = new Set(['description', 'twitter:title', 'twitter:description'])
   const properties = new Set(['og:title', 'og:description', 'og:url', 'og:type'])
   const cleaned = html
-    .replace(/<title>[^<]*<\/title>/i, `<title>${escapeAttribute(title)}</title>`)
+    .replace(/<title>[^<]*<\/title>/i, () => `<title>${escapeAttribute(title)}</title>`)
     .replace(/<meta\b[^>]*>/gi, (tag) => {
       const name = tag.match(/\bname="([^"]+)"/i)?.[1]
       const property = tag.match(/\bproperty="([^"]+)"/i)?.[1]
@@ -88,7 +85,7 @@ function withPageHead(html, metadata) {
     meta.push(`<script type="application/ld+json">${safeJson({
       '@context': 'https://schema.org',
       '@type': 'BlogPosting',
-      headline: titleFor(entry),
+      headline: getDisplayJournalTitle(entry),
       description,
       datePublished: publishedAt || undefined,
       mainEntityOfPage: url,
@@ -97,7 +94,7 @@ function withPageHead(html, metadata) {
       inLanguage: 'zh-CN',
     })}</script>`)
   }
-  return cleaned.replace('</head>', `    ${meta.join('\n    ')}\n  </head>`)
+  return cleaned.replace('</head>', () => `    ${meta.join('\n    ')}\n  </head>`)
 }
 
 const vite = await createServer({
@@ -119,26 +116,20 @@ try {
       data.prerenderData && `window.__PRERENDERED_JOURNAL__=${safeJson(data.prerenderData)}`,
       data.siteData && `window.__PRERENDERED_SITE_DATA__=${safeJson(data.siteData)}`,
     ].filter(Boolean).join(';')
-    const html = withPageHead(template, metadata).replace('<div id="root"></div>',
+    const html = withPageHead(template, metadata).replace('<div id="root"></div>', () =>
       `<div id="root" data-prerendered="true">${markup}</div>${payload ? `<script>${payload}</script>` : ''}`)
     if (!html.includes('data-prerendered="true"')) throw new Error('Built HTML root marker not found')
     await writeRoute(route, html)
     return html
   }
 
-  const staticPages = [
-    { route: '/', title: '方鑫三个金｜一人公司纪实、AI 工具与 GEO 实践', description: '方鑫的一人公司实践记录：AI 工具开发、内容创作与 GEO。阅读真实项目日志，了解 Image2.fun、Fangxin Cut 与公开 Skills。' },
-    { route: '/journal', title: '日志 · 方鑫三个金', description: '一人公司创业的日常记录。没有美化、没有包装，把每一天的所做、所想、所踩的坑都写下来。', siteData: { journalIndex: index } },
-    { route: '/skills', title: 'Skill · 方鑫三个金', description: '方鑫做过、正在使用和持续迭代的 Skill，把反复做的事写成可复用的能力。', siteData: { skills } },
-    { route: '/products', title: '产品 · 方鑫三个金', description: '方鑫独立制作的产品与工具。' },
-    { route: '/about', title: '联系 · 方鑫三个金', description: '与方鑫联系、交流或合作。' },
-  ]
-  for (const page of staticPages) {
+  const siteData = { '/journal': { journalIndex: index }, '/skills': { skills } }
+  for (const page of sitePages) {
     const html = await renderPage(page.route, {
       title: page.title,
       description: page.description,
       url: `${origin}${page.route}`,
-    }, page.siteData ? { siteData: page.siteData } : {})
+    }, { siteData: siteData[page.route] })
     if (page.route === '/journal') {
       for (const { slug } of index) {
         if (!html.includes(`href="/journal/${slug}"`)) throw new Error(`Missing journal link: ${slug}`)
@@ -152,7 +143,7 @@ try {
     const adjacentIndex = index.slice(Math.max(0, position - 1), position + 2)
     const prerenderData = { slug, entry, index: adjacentIndex }
     const url = `${origin}/journal/${slug}`
-    const title = `${titleFor(item)} · 日志 · 方鑫三个金`
+    const title = `${getDisplayJournalTitle(entry)} · 日志 · 方鑫三个金`
     const description = entry.summary || '一人公司日志详情页'
     const html = await renderPage(`/journal/${slug}`,
       { title, description, url, publishedAt: entry.publishedAt, entry },
@@ -172,7 +163,7 @@ try {
 </head><body><a href="${route}">继续阅读</a></body></html>
 `)
   }
-  const notFound = await renderPage('/404', { title: '页面未找到 · 方鑫三个金', description: '该页面不存在，请返回首页或日志目录。', url: origin + '/404' })
+  const notFound = await renderPage('/404', { ...notFoundPage, url: origin + '/404' })
   await writeRoute('/404', notFound.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace('</head>', '<meta name="robots" content="noindex" /></head>'))
   console.log(`Prerendered ${staticPages.length} site pages and ${index.length} journal articles into dist/`)
 } finally {

@@ -4,6 +4,7 @@ import { after, test } from 'node:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { chromium } from 'playwright-core'
+import { getDisplayJournalTitle } from '../src/utils/journal.ts'
 
 const root = resolve(process.env.READING_DIST || 'dist')
 const origin = 'http://journal.test'
@@ -55,10 +56,11 @@ async function visit(page, path, request) {
 }
 async function assertHead(page, item, ready) {
   const link = canonical(url(item))
+  const displayTitle = getDisplayJournalTitle(item)
   if (ready) {
     await page.waitForFunction(expected => (
       document.querySelector('article h1')?.textContent?.replace(/\s/g, '') === expected.replace(/\s/g, '')
-    ), item.title)
+    ), displayTitle)
     await settled(page)
   }
   assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), link)
@@ -69,9 +71,10 @@ async function assertHead(page, item, ready) {
   const posts = schema.map(text => JSON.parse(text)).filter(obj => obj['@type'] === 'BlogPosting')
   assert.equal(posts.length, ready ? 1 : 0)
   if (ready) {
-    assert.ok(title.includes(item.title))
+    assert.equal(title, displayTitle + ' · 日志 · 方鑫三个金')
     // The typography helper can insert spacing around Latin words after paint.
-    assert.equal((await page.locator('article h1').textContent()).replace(/\s/g, ''), item.title.replace(/\s/g, ''))
+    assert.equal((await page.locator('article h1').textContent()).replace(/\s/g, ''), displayTitle.replace(/\s/g, ''))
+    assert.equal(posts[0].headline, displayTitle)
     assert.equal(posts[0].mainEntityOfPage, link)
     assert.equal(description, item.summary)
   } else {
@@ -153,6 +156,37 @@ test('without a cached article, failure is recoverable from the new URL', async 
   await page.getByRole('button', { name: '重新加载' }).click()
   await page.locator('article h1').waitFor()
   await assertHead(page, b, true)
+})
+
+test('old issues use the visible heading after hydration, even when the raw title only has a number', async t => {
+  const page = await reader(t)
+  for (const slug of ['day-94', 'day-200']) {
+    const entry = detail(slug)
+    assert.notEqual(getDisplayJournalTitle(entry), entry.title)
+    await visit(page, url(entry), entryPath(entry))
+    await assertHead(page, entry, true)
+  }
+})
+
+test('mobile navigation keeps current products, contact links and page titles in sync', async t => {
+  const page = await reader(t, undefined, 390)
+  await page.goto(origin + '/')
+  for (const [path, label] of [['/products', '产品'], ['/about', '联系'], ['/', '方鑫三个金']]) {
+    await page.getByRole('button', { name: '打开菜单' }).click()
+    await page.locator('#mobile-nav a[href="' + path + '"]').click()
+    await page.waitForURL(origin + path)
+    await settled(page)
+    const expected = readFileSync(join(root, path, 'index.html'), 'utf8').match(/<title>([^<]+)<\/title>/)[1]
+    assert.ok(expected.startsWith(label))
+    assert.equal(await page.title(), expected)
+    assert.equal(await page.locator('meta[property="og:title"]').getAttribute('content'), expected)
+    assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), canonical(path))
+    assert.equal(await page.locator('#mobile-nav').count(), 0)
+    assert.equal(await page.locator('a[href*="xiaobot.net"]').count(), 0)
+    assert.doesNotMatch(await page.locator('body').innerText(), /小报童|AIGC\s*财富自由之路/)
+    if (path !== '/') assert.ok(await page.locator('main a[href="https://image2.fun"]').count())
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+  }
 })
 
 test('the historical issue alias works for a direct visit and client navigation', async t => {
