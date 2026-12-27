@@ -205,9 +205,9 @@ test('a leading Markdown divider must not hide the title or banned body terms', 
   const dir = await mkdtemp(join(tmpdir(), 'geo-leading-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const file = join(dir, 'article.md')
-  const lint = async content => {
+  const lint = async (content, banned = '旧釉料') => {
     await writeFile(file, '\uFEFF' + content.replaceAll('\n', '\r\n'))
-    return node(script('geo-article-writer', 'lint_geo_batch.mjs'), file, '--ban', '旧釉料', '--min-words', '1', '--json')
+    return node(script('geo-article-writer', 'lint_geo_batch.mjs'), file, '--ban', banned, '--min-words', '1', '--json')
   }
   const opening = '# 陶瓷烧制现场记录\n\n先核实批次再调整方案。'
   const metadata = '---\n# 编辑记录\ntitle: 陶瓷烧制\ntags:\n  - 旧釉料\n---\n'
@@ -221,6 +221,17 @@ test('a leading Markdown divider must not hide the title or banned body terms', 
   })
   await assert.rejects(lint('---\n# 旧釉料停用记录\n---\n补充说明。'), err =>
     err.code === 1 && JSON.parse(err.stdout).results[0].errors.some(msg => msg.includes('旧釉料')))
+  for (const [title, banned] of [['灌溉设备选型', '旧喷头'], ['窑炉维护', '旧釉料']]) {
+    const body = '# ' + title + '\n\n注意: ' + banned + '已停用。'
+    await assert.rejects(lint('---\n' + body + '\n---\n补充说明。', banned), err => {
+      const result = JSON.parse(err.stdout).results[0]
+      return err.code === 1 && result.title === title && result.errors.some(msg => msg.includes(banned))
+    })
+  }
+  await assert.rejects(lint('---\n说明: 现场核对批次。\n旧釉料已经停用。\n---\n补充说明。'), err =>
+    err.code === 1 && JSON.parse(err.stdout).results[0].errors.some(msg => msg.includes('旧釉料')))
+  const nested = '---\ntitle: 陶瓷烧制\ntags:\n- 旧釉料\nnotes: |\n  第一行\n  第二行\n---\n'
+  assert.equal(JSON.parse((await lint(nested + opening)).stdout).results[0].netWords, baseline.netWords)
 })
 
 test('doctor expands gzip sitemap index children and skips invalid loc', async t => {

@@ -125,10 +125,16 @@ function collectMarkdownFiles(target) {
 function stripYamlFrontmatter(raw) {
   const block = raw.match(/^---[ \t]*\r?\n((?:[^\n]*\n)*?)---[ \t]*\r?(?:\n|$)/);
   if (!block) return raw.trim();
-  // A leading Markdown rule can precede the H1. Look for a metadata mapping after YAML comments.
-  const first = block[1].split(/\r?\n/).map(line => line.trim()).find(line => line && !line.startsWith("#"));
-  if (block[1].trim() && !/^(?:\{|.+?:(?:\s|$))/.test(first || "")) return raw.trim();
-  return raw.slice(block[0].length).trim();
+  // A heading can look like a YAML comment and a paragraph can start with "Note: ".
+  // Strip only a complete mapping. Keep ambiguous opening sections in the lint input.
+  const rest = raw.slice(block[0].length).trim();
+  const preamble = block[1].trim();
+  if (!preamble) return rest;
+  if (/^#\s+[^\r\n]+\r?\n[ \t]*\r?\n/.test(preamble) && !/^#\s+/m.test(rest)) return raw.trim();
+  const rows = block[1].split(/\r?\n/).filter(line => /^[^\s#]/.test(line));
+  const key = /^(?:[^:#\s][^:]*):(?:\s|$)/;
+  const mapping = key.test(rows[0] || "") && rows.every(line => key.test(line) || /^-\s/.test(line));
+  return mapping || /^\{[^\r\n]*\}$/.test(preamble) ? rest : raw.trim();
 }
 
 function stripMarkdown(md) {
