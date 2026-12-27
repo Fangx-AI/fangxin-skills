@@ -165,7 +165,7 @@ try {
   }
   const notFound = await renderPage('/404', { ...notFoundPage, url: origin + '/404' })
   await writeRoute('/404', notFound.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace('</head>', '<meta name="robots" content="noindex" /></head>'))
-  console.log(`Prerendered ${staticPages.length} site pages and ${index.length} journal articles into dist/`)
+  console.log(`Prerendered ${sitePages.length} site pages and ${index.length} journal articles into dist/`)
 } finally {
   await vite.close()
 }

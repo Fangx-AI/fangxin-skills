@@ -52,7 +52,7 @@ test('prerender data must belong to both the route and the embedded article', ()
     }))))
   assert.match(render(a), /Body A/)
   assert.doesNotMatch(render(b), /Body A|First post/)
-  window.__PRERENDERED_JOURNAL__ = { ...prerenderData, slug: b.slug }
+  globalThis.window.__PRERENDERED_JOURNAL__ = { ...prerenderData, slug: b.slug }
   assert.equal(journal.getPrerenderedJournalData(b.slug), null)
 })
 
@@ -144,8 +144,8 @@ test('legacy and mismatched cache records are ignored on a cold visit', () => {
 })
 
 test('blocked storage does not prevent fetching or reading the prerender', async () => {
-  Object.defineProperty(window, 'localStorage', { get() { throw Error('denied') } })
-  window.__PRERENDERED_JOURNAL__ = { slug: a.slug, entry: a, index: [a] }
+  Object.defineProperty(globalThis.window, 'localStorage', { get() { throw Error('denied') } })
+  globalThis.window.__PRERENDERED_JOURNAL__ = { slug: a.slug, entry: a, index: [a] }
   assert.deepEqual(journal.getPrerenderedJournalData(a.slug).entry, a)
   assert.equal(journal.getCachedJournalEntry(a.slug), null)
   assert.deepEqual(await journal.fetchJournalEntryBySlug(a.slug), a)
