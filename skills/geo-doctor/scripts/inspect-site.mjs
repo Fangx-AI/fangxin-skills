@@ -589,8 +589,9 @@ async function fetchSitemapUrls(sitemapTarget) {
     }
     let invalidLocCount = 0;
     function* validLocs(xml) {
-      for (const m of xml.matchAll(/<loc>([^<]*)<\/loc>/gi)) {
-        const url = decodeEntities(m[1].trim());
+      for (const m of xml.matchAll(/<loc>(?:\s*<!\[CDATA\[([^<]*?)\]\]>\s*|([^<]*))<\/loc>/gi)) {
+        // CDATA contains literal URL text, including any ampersands.
+        const url = m[1]?.trim() ?? decodeEntities(m[2].trim());
         if (parseSitemapLoc(url)) yield url;
         else invalidLocCount++;
       }

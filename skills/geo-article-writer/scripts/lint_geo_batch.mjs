@@ -123,8 +123,12 @@ function collectMarkdownFiles(target) {
 }
 
 function stripYamlFrontmatter(raw) {
-  // Only a leading YAML block is metadata. Body --- dividers must stay in the article.
-  return raw.replace(/^---[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*\r?(?:\n|$)/, "").trim();
+  const block = raw.match(/^---[ \t]*\r?\n((?:[^\n]*\n)*?)---[ \t]*\r?(?:\n|$)/);
+  if (!block) return raw.trim();
+  // A leading Markdown rule can precede the H1. Look for a metadata mapping after YAML comments.
+  const first = block[1].split(/\r?\n/).map(line => line.trim()).find(line => line && !line.startsWith("#"));
+  if (block[1].trim() && !/^(?:\{|.+?:(?:\s|$))/.test(first || "")) return raw.trim();
+  return raw.slice(block[0].length).trim();
 }
 
 function stripMarkdown(md) {

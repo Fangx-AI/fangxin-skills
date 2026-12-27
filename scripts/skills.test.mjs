@@ -201,6 +201,28 @@ test('lint keeps body between dividers, catches B-channel 本人 and does not cl
   assert.match(stdout, /不等于 6 条红线均已核实/)
 })
 
+test('a leading Markdown divider must not hide the title or banned body terms', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'geo-leading-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const file = join(dir, 'article.md')
+  const lint = async content => {
+    await writeFile(file, '\uFEFF' + content.replaceAll('\n', '\r\n'))
+    return node(script('geo-article-writer', 'lint_geo_batch.mjs'), file, '--ban', '旧釉料', '--min-words', '1', '--json')
+  }
+  const opening = '# 陶瓷烧制现场记录\n\n先核实批次再调整方案。'
+  const metadata = '---\n# 编辑记录\ntitle: 陶瓷烧制\ntags:\n  - 旧釉料\n---\n'
+  const baseline = JSON.parse((await lint(metadata + opening)).stdout).results[0]
+  assert.equal(baseline.title, '陶瓷烧制现场记录')
+  assert.equal(baseline.netWords, 18)
+  await assert.rejects(lint('---\n' + opening + '\n\n**注意** 旧釉料已停用。\n\n---\n补充说明。'), err => {
+    const result = JSON.parse(err.stdout).results[0]
+    return err.code === 1 && result.title === baseline.title && result.netWords === 30 &&
+      result.errors.some(msg => msg.includes('旧釉料'))
+  })
+  await assert.rejects(lint('---\n# 旧釉料停用记录\n---\n补充说明。'), err =>
+    err.code === 1 && JSON.parse(err.stdout).results[0].errors.some(msg => msg.includes('旧釉料')))
+})
+
 test('doctor expands gzip sitemap index children and skips invalid loc', async t => {
   const childXml = origin => `<?xml version="1.0"?><urlset><url><loc>${origin}/about</loc></url><url><loc>://bad</loc></url><url><loc>${origin}/product</loc></url></urlset>`
   for (const kind of ['file-gzip', 'http-gzip']) {
@@ -249,6 +271,33 @@ test('doctor expands gzip sitemap index children and skips invalid loc', async t
   const audit = JSON.parse((await node(doctor, 'http://127.0.0.1:' + broken.address().port, '--no-probe', '--max-pages', '3')).stdout)
   assert.equal(audit.sitemap.found, true)
   assert.ok(audit.pages.some(page => page.finalUrl.endsWith('/about')))
+})
+
+test('CDATA sitemap locs retain literal queries and count invalid entries in gzip children', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'geo-cdata-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const html = join(dir, 'report.html')
+  const server = createServer((req, res) => {
+    if (req.url === '/sitemap.xml') {
+      return res.end(`<sitemapindex><sitemap><loc><![CDATA[${origin}/pages.xml.gz?v=1]]></loc></sitemap>
+        <sitemap><loc>/relative.xml.gz</loc></sitemap></sitemapindex>`)
+    }
+    if (req.url === '/pages.xml.gz?v=1') {
+      res.writeHead(200, { 'Content-Type': 'application/gzip' })
+      return res.end(gzipSync(`<urlset><url><loc><![CDATA[../relative]]></loc></url>
+        <url><loc>http://[</loc></url><url><loc><![CDATA[${origin}/service/cold?x=1&y=2]]></loc></url></urlset>`))
+    }
+    if (req.url === '/' || req.url === '/service/cold?x=1&y=2') return res.end('<html><body>冷链配送服务</body></html>')
+    res.writeHead(404).end()
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const origin = 'http://127.0.0.1:' + server.address().port
+  const audit = JSON.parse((await node(doctor, origin, '--no-probe', '--html', html)).stdout)
+  assert.deepEqual(audit.sitemap.sampleUrls, [origin + '/service/cold?x=1&y=2'])
+  assert.equal(audit.sitemap.invalidLocCount, 3)
+  assert.match(await read(html), /跳过 3 个无效或相对 loc/)
+  assert.equal(audit.pages[1].status, 200)
 })
 
 test('diagnosis recent detail lists every --recent-count item', async () => {
